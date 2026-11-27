@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIN E 413 Marking Platform</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --green:#275d38; --green-2:#1d4529; --green-soft:#e9f1ec; --gold:#f2cd00;
+  --ink:#1c1f1d; --ink-2:#5b625e; --line:#dfe3e0; --bg:#f6f7f6; --card:#fff;
+  --warn:#9a6700; --warn-soft:#fff6db; --bad:#b42318; --bad-soft:#fdeceb;
+  --bar:#2f7a4a; --grid:#e8ebe9;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;line-height:1.25}
+.hidden{display:none!important}
+.muted{color:var(--ink-2)} .small{font-size:12px} .nowrap{white-space:nowrap}
+.right{text-align:right} .center{text-align:center}
+
+/* header + nav */
+header{background:var(--green);color:#fff;padding:12px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header .t1{font-size:17px;font-weight:650}
+header .t2{font-size:12.5px;opacity:.85;margin-top:2px}
+header .grow{flex:1}
+.status{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.14);font-size:12.5px;white-space:nowrap}
+.status .dot{width:8px;height:8px;border-radius:50%;background:#9fe0b3}
+.status.saving .dot,.status.pending .dot{background:var(--gold)}
+.status.error{background:#fff;color:var(--bad);font-weight:600}.status.error .dot{background:var(--bad)}
+header a.sheet{color:#fff;font-size:12.5px;text-decoration:underline;white-space:nowrap}
+nav{display:flex;gap:2px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:20}
+nav button{border:0;background:none;padding:12px 14px;cursor:pointer;color:var(--ink-2);border-bottom:3px solid transparent;white-space:nowrap;font-weight:550}
+nav button .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--line);color:var(--ink);font-size:11.5px;margin-right:6px}
+nav button.on{color:var(--green);border-bottom-color:var(--green)}
+nav button.on .n{background:var(--green);color:#fff}
+.banner{background:var(--warn-soft);color:#5a4300;padding:8px 22px;font-size:13px;border-bottom:1px solid #f1e1a6}
+main{padding:20px 22px 110px;max-width:1380px;margin:0 auto}
+
+/* generic */
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:4px}.card h3{font-size:14.5px;margin-bottom:6px}
+.lead{color:var(--ink-2);margin:2px 0 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 13px;cursor:pointer;font-weight:550}
+.btn:hover{border-color:#b9c2bc;background:#fafbfa}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}.btn.primary:hover{background:var(--green-2)}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+input[type=text],input[type=number],input[type=url],select,textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid #9cc5aa;border-color:var(--green)}
+textarea{width:100%;resize:vertical}
+table.t{border-collapse:collapse;width:100%}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.t th{font-size:12px;color:var(--ink-2);font-weight:600;background:#fafbfa;position:sticky;top:0}
+table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--green-soft);color:var(--green-2);font-size:12px;margin:2px 4px 2px 0}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.note{background:#f1f5f9;border-left:3px solid #94a3b8;padding:8px 12px;border-radius:4px;font-size:13px;margin:10px 0}
+.note.warn{background:var(--warn-soft);border-color:#e3b341}
+.empty{padding:34px;text-align:center;color:var(--ink-2)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.steps div{background:#fafbfa;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px}
+.steps b{display:block;margin-bottom:2px;color:var(--green)}
+
+/* marking */
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.pill{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 12px;cursor:pointer;text-align:left;min-width:120px}
+.pill.on{border-color:var(--green);box-shadow:0 0 0 2px #cfe3d6}
+.pill .nm{font-weight:650}
+.pill .pr{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.pill .pr i{display:block;height:100%;background:var(--green)}
+.pill .meta{font-size:11.5px;color:var(--ink-2);margin-top:3px}
+.secthead{display:flex;align-items:baseline;gap:12px;margin:6px 0 10px;flex-wrap:wrap}
+.secthead h2{font-size:17px}
+.cat{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin:16px 0 6px}
+.crit{border:1px solid var(--line);border-left:4px solid #cfd5d1;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.crit.done{border-left-color:var(--green)}
+.crit-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.crit-name{font-weight:600}
+.crit-name .id{color:var(--ink-2);font-weight:500;margin-right:4px}
+.crit-name .mx{color:var(--ink-2);font-weight:500}
+.badge{font-size:11px;padding:1px 7px;border-radius:999px;background:#eef2ff;color:#3730a3;margin-left:6px;font-weight:600;vertical-align:1px}
+.guide-btn{border:0;background:none;color:var(--green);cursor:pointer;font-size:12.5px;white-space:nowrap;padding:2px 0}
+.guide{font-size:12.8px;color:#38403b;background:#fafbfa;border-radius:6px;padding:8px 10px;margin-top:6px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.lvls{display:flex;gap:4px;flex-wrap:wrap}
+.lvl{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12.5px;line-height:1.15;text-align:center;min-width:62px}
+.lvl small{display:block;color:var(--ink-2);font-size:11px}
+.lvl:hover{border-color:var(--green)}
+.lvl.on{background:var(--green);border-color:var(--green);color:#fff}.lvl.on small{color:#d7ebde}
+.pts{width:74px;text-align:right}
+.pts.bad{outline:2px solid var(--bad)}
+.cmt{flex:1;min-width:180px}
+.peerinfo{font-size:12px;color:#3730a3;margin-top:4px}
+.students{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:12px}
+@media(max-width:520px){.students{grid-template-columns:1fr}}
+.scard{border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px}
+.scard h4{font-size:15px}.scard .sid{color:var(--ink-2);font-size:12px}
+.scard .crit{border-width:1px 1px 1px 4px;padding:8px 10px}
+.scard .tot{font-weight:700;font-size:15px}
+.fbrow{display:grid;grid-template-columns:1fr 110px 1fr;gap:8px;margin-top:8px}
+@media(max-width:700px){.fbrow{grid-template-columns:1fr}}
+.sticky{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.05);padding:9px 22px;z-index:30;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.sticky .big{font-size:16px;font-weight:700}
+.sticky .mem{font-size:12.5px;color:var(--ink-2)}
+.sticky .mem b{color:var(--ink)}
+
+/* analysis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--ink-2)}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.bars rect.b:hover{opacity:.8}
+#tip{position:fixed;pointer-events:none;background:#1c1f1d;color:#fff;font-size:12px;padding:5px 8px;border-radius:5px;z-index:99;max-width:300px;display:none}
+.stack{display:flex;height:14px;border-radius:3px;overflow:hidden;min-width:160px;gap:2px}
+.stack i{display:block;height:100%}
+
+/* report */
+.report{background:#fff;border:1px solid var(--line);border-radius:8px;padding:26px 30px;margin-bottom:18px;color:#111}
+.report h1{font-size:19px}.report h2{font-size:15px;margin:18px 0 6px;color:var(--green)}
+.report .sub{color:#555;font-size:12.5px;margin-top:3px}
+.report table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:4px}
+.report th,.report td{border:1px solid #d5d9d6;padding:5px 7px;text-align:left;vertical-align:top}
+.report th{background:#eef3ef;font-weight:600}
+.report td.num,.report th.num{text-align:right}
+.report tr.sub td{background:#f6f8f6;font-weight:600}
+.report .fb{border:1px solid #d5d9d6;border-radius:6px;padding:8px 10px;font-size:12.8px;white-space:pre-wrap}
+.report .foot{margin-top:18px;font-size:11px;color:#777}
+
+/* modal + toast */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:100}
+#modal[hidden]{display:none}
+#modal .box{background:#fff;border-radius:10px;padding:20px 22px;max-width:480px;width:92%}
+#modal .box p{margin:0 0 16px}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#1c1f1d;color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;z-index:101;display:none;max-width:90%}
+#credit{position:fixed;right:12px;bottom:8px;font-size:11px;color:#7a827d;z-index:40;background:rgba(246,247,246,.9);padding:2px 6px;border-radius:4px}
+body.has-sticky #credit{bottom:64px}
+#printArea{display:none}
+
+/* rubric editor */
+.rub td{padding:5px 4px}
+.rub input[type=text],.rub select{width:100%}
+.rub input[type=number]{width:64px}
+.rub textarea{min-height:40px;font-size:12.5px}
+.rub tr.g td{border-bottom:2px solid var(--line)}
+
+@media print{
+  @page{margin:14mm}
+  body{background:#fff}
+  .app,#credit,#tip,#toast,#modal{display:none!important}
+  #printArea{display:block}
+  .report{border:0;padding:0;margin:0}
+  .report.pb{page-break-after:always}
+  .report table{page-break-inside:auto}.report tr{page-break-inside:avoid}
+  .report h2{page-break-after:avoid;break-after:avoid}.report svg{page-break-inside:avoid;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="t1" id="hCourse">MIN E 413: Surface Mining Methods and Operations Management</div>
+      <div class="t2" id="hProject">Term Project Marking</div>
+    </div>
+    <div class="grow"></div>
+    <a class="sheet hidden" id="sheetLink" target="_blank" rel="noopener">Open Google Sheet ↗</a>
+    <span class="status" id="status"><span class="dot"></span><span id="statusTxt">Loading…</span></span>
+  </header>
+  <div class="banner hidden" id="localBanner">Preview mode: data is kept in this browser only. Install the platform in your Google Sheet (see the setup guide) to save everything to the Sheet.</div>
+  <nav id="tabs">
+    <button data-tab="students"><span class="n">1</span>Students</button>
+    <button data-tab="mark"><span class="n">2</span>Mark</button>
+    <button data-tab="peer"><span class="n">3</span>Peer review</button>
+    <button data-tab="reports"><span class="n">4</span>Reports</button>
+    <button data-tab="analysis"><span class="n">5</span>Analysis</button>
+    <button data-tab="settings"><span class="n">⚙</span>Rubric &amp; settings</button>
+  </nav>
+  <main id="view"><div class="empty">Loading…</div></main>
+  <div class="sticky hidden" id="sticky"></div>
+</div>
+<div id="printArea"></div>
+<div id="modal" hidden></div>
+<div id="toast"></div>
+<div id="tip"></div>
+<div id="credit">Yashar Pourrahimian, PhD, PEng</div>
+
+<script>
+/* =====================================================================
+   Constants & default rubric (derived from the term-project instructions)
+   ===================================================================== */
+const GA_LIST = ['1 Knowledge base','2 Problem analysis','3 Investigation','4 Design','5 Use of engineering tools',
+  '6 Individual and team work','7 Communication skills','8 Professionalism',
+  '9 Impact of engineering on society and the environment','10 Ethics and equity',
+  '11 Economics and project management','12 Life-long learning'];
+const PDF_COMPONENTS = ['Data analysis, QA/QC, and assumptions','Material-movement algorithm and engineering justification',
+  'Block model, validation, and uncertainty','Automated in-house platform','Engineering report and presentation',
+  'Individual and Team Work - Group Teamwork','Ethics and Equity - Accountability and EDI'];
+const SOURCES = ['Manual','Peer: Teamwork','Peer: Ethics/EDI'];
+const PARTS = ['Group','Individual'];
+
+const DEFAULT_RUBRIC = [
+  {id:'R1',part:'Group',category:'Report quality',name:'Data analysis, QA/QC & assumption register',max:10,
+   pdf:PDF_COMPONENTS[0],ga:'3 Investigation',source:'Manual',
+   guidance:'Tasks 1, 2, 4 · D2. Spatial/temporal coverage and alignment of FMS and survey data; CRS, datums, units; missing, duplicate and anomalous records (dump locations, tonnages, grades). Each cleaning/exclusion/imputation rule explained (why, action, influence on model, traceability) rather than silent deletion. FMS tonnage vs surveyed volume change reconciled with justified density/swell/compaction. Assumption register gives Assumption, Need, Justification, Consequence, Treatment for each significant assumption ("assumed for simplicity" is not enough). Useful visualizations.'},
+  {id:'R2',part:'Group',category:'Report quality',name:'Material-movement algorithm & engineering justification',max:25,
+   pdf:PDF_COMPONENTS[1],ga:'4 Design',source:'Manual',
+   guidance:'Task 3 · D3. Answers all ten required questions: A initial placement, B direction, C distance/stopping, D downslope behaviour, E mixing of tonnage and grades, F surface reconciliation, G mass conservation, H metal conservation, I sequential updating, J numerical stability (resolution, time step, thresholds). Equations, pseudocode/flowcharts, numerical procedure, and engineering justification sufficient for independent understanding.'},
+  {id:'R3',part:'Group',category:'Report quality',name:'Block model, validation & uncertainty',max:15,
+   pdf:PDF_COMPONENTS[2],ga:'2 Problem analysis',source:'Manual',
+   guidance:'Tasks 5–7 · D4. Blocks hold coordinates, volume, tonnage, Cu, Au, contained Cu/Au and an uncertainty measure; block size, sub-blocking, partial blocks, density, compositing and mixing justified. Quantitative validation: geometry error maps/metrics, mass and metal balance, temporal hold-out, robustness to numerical settings. Sensitivity to the most influential uncertainties; measured vs inferred vs assumed vs model-generated information distinguished.'},
+  {id:'R4',part:'Group',category:'Report quality',name:'Automated in-house platform & reproducibility',max:20,
+   pdf:PDF_COMPONENTS[3],ga:'5 Use of engineering tools',source:'Manual',
+   guidance:'Task 8 · D5. Covers the 11 workflow steps: import FMS and surveys, QA/QC report, identify new placement/period, apply algorithm, update block model, tonnage/metal inventories and uncertainty, reconciliation outputs, visualizations/exports, audit trail (assumptions, manual interventions, software versions, previous updates). Source code, dependencies, input formats, operating instructions and an example run; reproducible by someone who did not build it.'},
+  {id:'R5',part:'Group',category:'Report quality',name:'Report organization & professional communication',max:4,
+   pdf:PDF_COMPONENTS[4],ga:'7 Communication skills',source:'Manual',
+   guidance:'D6. Follows the recommended structure; executive summary usable by mine management; figures and tables labelled and referenced; limitations and implementation recommendations clear; references; files clearly named and openable; submission checklist complete.'},
+  {id:'R6',part:'Group',category:'Report quality',name:'Group charter & contribution record',max:2,
+   pdf:PDF_COMPONENTS[5],ga:'6 Individual and team work',source:'Manual',
+   guidance:'D1 · §7.1–7.2. Members and roles, communication, decision making, disagreement resolution, meeting/contribution expectations, internal technical review, respectful and inclusive participation. Concise record of meetings, decisions, task assignments and changes in responsibilities.'},
+  {id:'R7',part:'Group',category:'Report quality',name:'Professional accountability, AI disclosure, ethics & equity',max:6,
+   pdf:PDF_COMPONENTS[6],ga:'10 Ethics and equity',source:'Manual',
+   guidance:'§6.1–6.2. AI/software disclosure (tool, purpose, assistance, how verified, decisions retained by the group). Response to the management scenario: uncertainty communicated rather than minimized, evidence required before operational use, when to qualify or decline a definitive recommendation, documentation of interventions. Equity: bias from unequal data quality, not blaming crews/contractors, explainability, inclusion of affected perspectives, usability for different expertise levels.'},
+  {id:'P1',part:'Group',category:'Presentation quality',name:'Presentation content & technical depth',max:2,
+   pdf:PDF_COMPONENTS[4],ga:'7 Communication skills',source:'Manual',
+   guidance:'D7. Emphasizes the algorithm, assumptions, validation, uncertainty, software, limitations and implementation recommendations; claims supported by evidence and results.'},
+  {id:'P2',part:'Group',category:'Presentation quality',name:'Organization, visuals & time management',max:1,
+   pdf:PDF_COMPONENTS[4],ga:'7 Communication skills',source:'Manual',
+   guidance:'Logical flow, readable slides and figures, within the time limit, smooth hand-offs, every member participates.'},
+  {id:'I1',part:'Individual',category:'Peer evaluation',name:'Peer evaluation – group teamwork',max:5,
+   pdf:PDF_COMPONENTS[5],ga:'6 Individual and team work',source:'Peer: Teamwork',
+   guidance:'D8. Filled from the peer-review results (tab 3): average rating received from group members on the teamwork grid, scaled to the maximum points. You can override it.'},
+  {id:'I2',part:'Individual',category:'Peer evaluation',name:'Peer evaluation – ethics & EDI accountability',max:4,
+   pdf:PDF_COMPONENTS[6],ga:'10 Ethics and equity',source:'Peer: Ethics/EDI',
+   guidance:'D8. Filled from the peer-review results (tab 3): average rating received on the ethics/EDI accountability grid, scaled to the maximum points. You can override it.'},
+  {id:'I3',part:'Individual',category:'Presentation skills',name:'Presentation skills',max:3,
+   pdf:PDF_COMPONENTS[4],ga:'7 Communication skills',source:'Manual',
+   guidance:'Clarity and pace, voice and eye contact, command of the material presented, effective use of visuals, professional conduct.'},
+  {id:'I4',part:'Individual',category:'Answering questions',name:'Answering questions (technical defence)',max:3,
+   pdf:PDF_COMPONENTS[5],ga:'6 Individual and team work',source:'Manual',
+   guidance:'§7.3 individual accountability. Can explain any part of the work, not only their own section: data treatment, assumptions, algorithm, validation, uncertainty, software operation, professional decisions. Accurate, concise, honest about uncertainty.'}
+];
+
+const DEFAULT_SETTINGS = {
+  courseTitle:'MIN E 413: Surface Mining Methods and Operations Management',
+  projectTitle:'Term Project – Long-Term Stockpile Reconstruction and Block Modelling (Fall 2026)',
+  marker:'Yashar Pourrahimian, PhD, PEng',
+  weight:20,
+  levels:[{label:'Excellent',pct:100},{label:'Good',pct:85},{label:'Satisfactory',pct:70},
+          {label:'Weak',pct:55},{label:'Poor',pct:30},{label:'Missing',pct:0}],
+  gaBands:{exceeds:80,meets:65,approaching:50},
+  peerMap:null,
+  peerUrl:''
+};
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const r2 = x => Math.round(x*100)/100;
+const r4 = x => Math.round(x*1e4)/1e4;
+const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const quarter = x => Math.round(x*4)/4;
+const clamp = (x,a,b) => Math.min(b, Math.max(a, x));
+const natCmp = (a,b) => String(a).localeCompare(String(b), undefined, {numeric:true, sensitivity:'base'});
+function fmt(x, d=2){
+  if (x === null || x === undefined || x === '' || isNaN(x)) return '—';
+  let s = (+x).toFixed(d);
+  if (s.includes('.')) s = s.replace(/0+$/,'').replace(/\.$/,'');
+  return s;
+}
+const mean = a => a.length ? a.reduce((s,x)=>s+x,0)/a.length : null;
+function median(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y), m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function sd(a){ if(a.length<2) return null; const m=mean(a); return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)); }
+const normId = v => String(v ?? '').trim().replace(/\.0+$/,'');
+function toast(msg, ms=2600){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none', ms); }
+function ask(msg, ok='OK', danger=false){
+  return new Promise(res=>{
+    const d=$('#modal');
+    d.innerHTML=`<div class="box"><p>${msg}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-a="0">Cancel</button><button class="btn ${danger?'danger':'primary'}" data-a="1">${esc(ok)}</button></div></div>`;
+    d.hidden=false;
+    d.onclick=e=>{ const a=e.target.dataset.a; if(a!==undefined){ d.hidden=true; res(a==='1'); } };
+  });
+}
+function download(content, filename, type){
+  const blob = content instanceof Blob ? content : new Blob([content], {type});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename; a.target='_self';
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 1500);
+}
+function csvEscape(v){ const s=String(v ?? ''); return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+function toCSV(aoa){ return '﻿' + aoa.map(r=>r.map(csvEscape).join(',')).join('\r\n'); }
+function parseCSV(text){
+  // handles quotes, commas/tabs/semicolons
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = (first.match(/\t/g)||[]).length >= 1 ? '\t' : ((first.match(/;/g)||[]).length > (first.match(/,/g)||[]).length ? ';' : ',');
+  const rows=[]; let row=[], cell='', q=false;
+  for (let i=0;i<text.length;i++){
+    const c=text[i];
+    if (q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if (c==='"') q=true;
+    else if (c===delim){ row.push(cell); cell=''; }
+    else if (c==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; }
+    else if (c==='\r'){ /* skip */ }
+    else cell+=c;
+  }
+  if (cell!=='' || row.length){ row.push(cell); rows.push(row); }
+  return rows.map(r=>r.map(x=>x.trim())).filter(r=>r.some(x=>x!==''));
+}
+function readFileAsTable(file){
+  return new Promise((res,rej)=>{
+    const name=file.name.toLowerCase();
+    const fr=new FileReader();
+    if (/\.(xlsx|xls|xlsm|ods)$/.test(name)){
+      if (typeof XLSX==='undefined') return rej(new Error('Excel reader did not load (no internet?). Save the file as .csv and try again.'));
+      fr.onload=()=>{ try{ const wb=XLSX.read(fr.result,{type:'array'}); const out={tabs:wb.SheetNames, byTab:{}};
+        wb.SheetNames.forEach(n=>out.byTab[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}).map(r=>r.map(x=>String(x).trim())).filter(r=>r.some(x=>x!=='')));
+        res(out);}catch(e){rej(e);} };
+      fr.readAsArrayBuffer(file);
+    } else {
+      fr.onload=()=>res({tabs:['Sheet1'], byTab:{Sheet1:parseCSV(String(fr.result))}});
+      fr.readAsText(file);
+    }
+  });
+}
+
+/* =====================================================================
+   Backend: Google Apps Script when available, otherwise this browser
+   ===================================================================== */
+const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
+const LS_KEY = 'mine413_marking_v1';
+const Local = {
+  _mem:null,
+  _db(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return this._mem || {}; } },
+  _put(d){ this._mem=d; try{ localStorage.setItem(LS_KEY, JSON.stringify(d)); }catch(e){} },
+  api_load(){ const d=this._db(); return {spreadsheetUrl:'', students:d.Students||[], rubric:d.Rubric||[],
+    marks:Object.values(d.Marks||{}), feedback:Object.values(d.Feedback||{}), peer:d.PeerImport||[], settings:d.Settings||{}}; },
+  api_saveStudents(list){ const d=this._db(); d.Students=list.map(s=>({'Student ID':String(s.id),'Name':s.name,'Group':s.group})); this._put(d); return true; },
+  api_saveRubric(list){ const d=this._db(); d.Rubric=list.map((c,i)=>({'Criterion ID':c.id,'Part':c.part,'Category':c.category,'Criterion':c.name,'Guidance':c.guidance,'Max points':+c.max,'PDF component':c.pdf,'CEAB attribute':c.ga,'Source':c.source,'Order':i+1})); this._put(d); return true; },
+  api_saveMarks(es){ const d=this._db(); d.Marks=d.Marks||{}; const now=new Date().toISOString();
+    es.forEach(e=>d.Marks[e.key]={'Key':e.key,'Scope':e.scope,'Target':String(e.target),'Criterion ID':e.critId,'Criterion':e.critName,'Level':e.level,'Points':e.points,'Max points':e.max,'Comment':e.comment||'','Updated':now}); this._put(d); return true; },
+  api_saveFeedback(es){ const d=this._db(); d.Feedback=d.Feedback||{}; const now=new Date().toISOString();
+    es.forEach(e=>d.Feedback[e.key]={'Key':e.key,'Scope':e.scope,'Target':String(e.target),'Feedback':e.text||'','Adjustment':e.adj,'Adjustment reason':e.adjReason||'','Updated':now}); this._put(d); return true; },
+  api_saveSettings(o){ const d=this._db(); d.Settings={}; Object.keys(o).forEach(k=>d.Settings[k]=typeof o[k]==='string'?o[k]:JSON.stringify(o[k])); this._put(d); return true; },
+  api_savePeer(list, source){ const d=this._db(); const now=new Date().toISOString();
+    d.PeerImport=list.map(p=>({'Student ID':String(p.id),'Teamwork avg':p.teamwork??'','Ethics/EDI avg':p.ethics??'','Evaluators':p.n,'Scale max':p.scale,'Source':source||'','Imported':now})); this._put(d); return true; },
+  api_clearMarks(){ const d=this._db(); d.Marks={}; d.Feedback={}; d.PeerImport=[]; this._put(d); return true; },
+  api_writeSummary(){ return true; },
+  api_readExternalSheet(){ throw new Error('Reading a Google Sheet by link works when the platform runs from your Google Sheet. In this preview, download the sheet as .csv or .xlsx and upload the file instead.'); },
+  api_saveReportsToDrive(){ throw new Error('Saving PDFs to Google Drive works when the platform runs from your Google Sheet. Use "Print / Save as PDF" instead.'); }
+};
+function call(fn, ...args){
+  if (IS_GAS) return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
+  return new Promise((res,rej)=>{ try{ res(Local[fn](...args)); }catch(e){ rej(e); } });
+}
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const state = { students:[], rubric:[], marks:{}, feedback:{}, peer:{}, settings:clone(DEFAULT_SETTINGS),
+                sheetUrl:'', tab:'students', group:null, rubricDraft:null, report:{type:'group', group:'__all', comments:true, peerDetail:true} };
+
+function fromSheet(d){
+  state.sheetUrl = d.spreadsheetUrl || '';
+  state.students = (d.students||[]).map(r=>({id:normId(r['Student ID']), name:String(r['Name']??'').trim(), group:String(r['Group']??'').trim()})).filter(s=>s.id);
+  state.rubric = (d.rubric||[]).slice().sort((a,b)=>(+a.Order||0)-(+b.Order||0)).map(r=>({
+    id:String(r['Criterion ID']), part:r['Part']==='Individual'?'Individual':'Group', category:String(r['Category']||''), name:String(r['Criterion']||''),
+    guidance:String(r['Guidance']||''), max:+r['Max points']||0, pdf:String(r['PDF component']||''), ga:String(r['CEAB attribute']||''),
+    source:SOURCES.includes(r['Source'])?r['Source']:'Manual'}));
+  state.marks = {};
+  (d.marks||[]).forEach(r=>{ const p=r['Points']; state.marks[r['Key']]={scope:r['Scope'], target:normId(r['Target']), critId:String(r['Criterion ID']),
+    level:String(r['Level']||''), points:(p===''||p===null||p===undefined||isNaN(p))?null:+p, comment:String(r['Comment']||'')}; });
+  state.feedback = {};
+  (d.feedback||[]).forEach(r=>{ const a=r['Adjustment']; state.feedback[r['Key']]={scope:r['Scope'], target:normId(r['Target']), text:String(r['Feedback']||''),
+    adj:(a===''||a===null||a===undefined||isNaN(a))?null:+a, adjReason:String(r['Adjustment reason']||'')}; });
+  state.peer = {};
+  (d.peer||[]).forEach(r=>{ const num=v=>(v===''||v===null||v===undefined||isNaN(v))?null:+v;
+    state.peer[normId(r['Student ID'])]={teamwork:num(r['Teamwork avg']), ethics:num(r['Ethics/EDI avg']), n:+r['Evaluators']||0, scale:+r['Scale max']||4}; });
+  const s = clone(DEFAULT_SETTINGS), raw = d.settings||{};
+  Object.keys(s).forEach(k=>{ if (raw[k]===undefined || raw[k]==='') return;
+    if (k==='weight') s[k]=+raw[k]||20;
+    else if (['levels','gaBands','peerMap'].includes(k)){ try{ s[k]=typeof raw[k]==='string'?JSON.parse(raw[k]):raw[k]; }catch(e){} }
+    else s[k]=String(raw[k]); });
+  state.settings = s;
+}
+
+/* save queue: marks & feedback autosave; everything goes to the Google Sheet */
+const pend = {marks:new Set(), fb:new Set()};
+let flushT=null, saving=false, summaryT=null, opCount=0;
+function setStatus(kind, err){
+  const el=$('#status'), tx=$('#statusTxt');
+  el.className='status '+kind;
+  const where = IS_GAS ? 'Google Sheet' : 'this browser';
+  tx.textContent = kind==='saved' ? `All changes saved to ${where}` : kind==='saving' ? 'Saving…' : kind==='pending' ? 'Unsaved changes…' : kind==='error' ? 'Not saved – retrying. '+(err&&err.message?err.message:'') : kind;
+}
+function schedule(){ setStatus('pending'); clearTimeout(flushT); flushT=setTimeout(flush, 700); }
+function queueMark(key){ pend.marks.add(key); schedule(); }
+function queueFb(key){ pend.fb.add(key); schedule(); }
+function markEntry(key){ const m=state.marks[key]||{}; const c=crit(m.critId);
+  return {key, scope:m.scope, target:m.target, critId:m.critId, critName:c?c.name:'', level:m.level||'', points:m.points==null?'':m.points, max:c?c.max:0, comment:m.comment||''}; }
+function fbEntry(key){ const f=state.feedback[key]||{}; return {key, scope:f.scope, target:f.target, text:f.text||'', adj:f.adj==null?'':f.adj, adjReason:f.adjReason||''}; }
+async function flush(){
+  if (saving){ schedule(); return; }
+  const mk=[...pend.marks], fk=[...pend.fb];
+  if (!mk.length && !fk.length){ if(!opCount) setStatus('saved'); return; }
+  pend.marks.clear(); pend.fb.clear(); saving=true; setStatus('saving');
+  try{
+    if (mk.length) await call('api_saveMarks', mk.map(markEntry));
+    if (fk.length) await call('api_saveFeedback', fk.map(fbEntry));
+    saving=false;
+    if (pend.marks.size||pend.fb.size) schedule(); else setStatus('saved');
+    scheduleSummary();
+  }catch(e){
+    saving=false; mk.forEach(k=>pend.marks.add(k)); fk.forEach(k=>pend.fb.add(k));
+    setStatus('error', e); clearTimeout(flushT); flushT=setTimeout(flush, 8000);
+  }
+}
+async function op(promise, okMsg){
+  opCount++; setStatus('saving');
+  try{ const r=await promise; opCount--; if(!pend.marks.size&&!pend.fb.size&&!saving) setStatus('saved'); if(okMsg) toast(okMsg); scheduleSummary(); return r; }
+  catch(e){ opCount--; setStatus('error', e); toast('Could not save: '+(e.message||e), 5000); throw e; }
+}
+function scheduleSummary(){ if(!IS_GAS) return; clearTimeout(summaryT); summaryT=setTimeout(()=>{ call('api_writeSummary', summaryTable()).catch(()=>{}); }, 3000); }
+window.addEventListener('beforeunload', e=>{ if(pend.marks.size||pend.fb.size||saving){ e.preventDefault(); e.returnValue=''; } });
+function saveSettings(){ return op(call('api_saveSettings', state.settings)); }
+
+/* =====================================================================
+   Calculations
+   ===================================================================== */
+const crit = id => state.rubric.find(c=>c.id===id);
+const critsOf = part => state.rubric.filter(c=>c.part===part);
+const maxOf = part => critsOf(part).reduce((a,c)=>a+(+c.max||0),0);
+const maxTotal = () => maxOf('Group') + maxOf('Individual');
+const mkey = (scope,target,cid) => `${scope}|${target}|${cid}`;
+function getPts(key){ const m=state.marks[key]; return m && m.points!=null && !isNaN(m.points) ? +m.points : null; }
+function adjOf(key){ const f=state.feedback[key]; return f && f.adj!=null && !isNaN(f.adj) ? +f.adj : 0; }
+function groups(){ return [...new Set(state.students.map(s=>s.group||'(no group)'))].sort(natCmp); }
+function members(g){ return state.students.filter(s=>(s.group||'(no group)')===g).sort((a,b)=>natCmp(a.name,b.name)); }
+function sortedStudents(){ return state.students.slice().sort((a,b)=>natCmp(a.group,b.group)||natCmp(a.name,b.name)); }
+function groupRes(g){
+  const cs=critsOf('Group'); let pts=0, done=0; const by={};
+  cs.forEach(c=>{ const p=getPts(mkey('Group',g,c.id)); by[c.id]=p; if(p!=null){pts+=p;done++;} });
+  const adj=adjOf('Group|'+g);
+  return {pts, adj, total:pts+adj, done, n:cs.length, max:maxOf('Group'), by};
+}
+function studRes(s, gr){
+  gr = gr || groupRes(s.group||'(no group)');
+  const cs=critsOf('Individual'); let pts=0, done=0; const by={};
+  cs.forEach(c=>{ const p=getPts(mkey('Individual',s.id,c.id)); by[c.id]=p; if(p!=null){pts+=p;done++;} });
+  const adj=adjOf('Individual|'+s.id), MT=maxTotal(), W=+state.settings.weight||20;
+  const total=clamp(gr.total+pts+adj, 0, MT);
+  const missing=(gr.n-gr.done)+(cs.length-done);
+  return {g:gr, pts, adj, ind:pts+adj, done, n:cs.length, total, pct:MT?total/MT*100:0, weighted:MT?total/MT*W:0, missing, complete:missing===0, by};
+}
+function groupProgress(g){
+  const gr=groupRes(g); let done=gr.done, n=gr.n;
+  members(g).forEach(s=>{ const r=studRes(s,gr); done+=r.done; n+=r.n; });
+  return {done, n, pct:n?done/n*100:0};
+}
+function allResults(){ const cache={}; return sortedStudents().map(s=>{ const g=s.group||'(no group)'; cache[g]=cache[g]||groupRes(g); return {s, r:studRes(s,cache[g])}; }); }
+
+/* criterion statistics: group criteria counted once per group, individual once per student */
+function critStats(){
+  return state.rubric.map(c=>{
+    const vals = c.part==='Group' ? groups().map(g=>getPts(mkey('Group',g,c.id))) : state.students.map(s=>getPts(mkey('Individual',s.id,c.id)));
+    const v=vals.filter(x=>x!=null), p=v.map(x=>c.max?x/c.max*100:0);
+    return {c, n:v.length, of:vals.length, mean:mean(v), pct:mean(p), min:v.length?Math.min(...v):null, max:v.length?Math.max(...v):null, sd:sd(v)};
+  });
+}
+/* attainment per student by a rubric dimension ('pdf' or 'ga') */
+function attainment(dim){
+  const keys=[...new Set(state.rubric.map(c=>c[dim]).filter(Boolean))];
+  if (dim==='ga') keys.sort(natCmp); else keys.sort((a,b)=>PDF_COMPONENTS.indexOf(a)-PDF_COMPONENTS.indexOf(b));
+  const B=state.settings.gaBands;
+  return keys.map(k=>{
+    const cs=state.rubric.filter(c=>c[dim]===k), max=cs.reduce((a,c)=>a+(+c.max||0),0);
+    const pcts=[];
+    state.students.forEach(s=>{ let got=0, ok=true;
+      cs.forEach(c=>{ const p=getPts(c.part==='Group'?mkey('Group',s.group||'(no group)',c.id):mkey('Individual',s.id,c.id)); if(p==null) ok=false; else got+=p; });
+      if (ok && max) pcts.push(got/max*100); });
+    const band={exceeds:0,meets:0,approaching:0,below:0};
+    pcts.forEach(p=>{ if(p>=B.exceeds) band.exceeds++; else if(p>=B.meets) band.meets++; else if(p>=B.approaching) band.approaching++; else band.below++; });
+    return {key:k, max, n:pcts.length, mean:mean(pcts), band, crits:cs.map(c=>c.id)};
+  });
+}
+function peerFlags(){
+  const flags=[];
+  groups().forEach(g=>{
+    const ms=members(g);
+    ms.forEach(s=>{
+      const p=state.peer[s.id];
+      if (!p || (p.teamwork==null && p.ethics==null)){ if(Object.keys(state.peer).length) flags.push({s, kind:'warn', text:'No peer-review ratings received'}); return; }
+      const sc=p.scale||4;
+      if (p.teamwork!=null && p.teamwork/sc < 0.625) flags.push({s, kind:'bad', text:`Low peer teamwork rating (${fmt(p.teamwork)}/${sc})`});
+      const others=ms.filter(o=>o.id!==s.id).map(o=>state.peer[o.id]&&state.peer[o.id].teamwork).filter(x=>x!=null);
+      if (p.teamwork!=null && others.length && mean(others)-p.teamwork >= 0.75*(sc/4)) flags.push({s, kind:'warn', text:`Teamwork rating ${fmt(mean(others)-p.teamwork)} below the rest of the group`});
+      if (p.ethics!=null && p.ethics/sc < 0.625) flags.push({s, kind:'bad', text:`Low peer ethics/EDI rating (${fmt(p.ethics)}/${sc})`});
+    });
+  });
+  return flags;
+}
+function summaryTable(){
+  const G=critsOf('Group'), I=critsOf('Individual'), W=+state.settings.weight||20, MT=maxTotal();
+  const head=['Student ID','Name','Group', ...G.map(c=>`${c.id} ${c.name} (/${fmt(c.max)})`), 'Group adjustment', `Group part (/${fmt(maxOf('Group'))})`,
+    ...I.map(c=>`${c.id} ${c.name} (/${fmt(c.max)})`), 'Individual adjustment', `Individual part (/${fmt(maxOf('Individual'))})`,
+    `Total (/${fmt(MT)})`, `Project mark (/${fmt(W)})`, 'Status'];
+  const rows=allResults().map(({s,r})=>[s.id, s.name, s.group,
+    ...G.map(c=>r.g.by[c.id]??''), r.g.adj||'', r2(r.g.total),
+    ...I.map(c=>r.by[c.id]??''), r.adj||'', r2(r.ind),
+    r2(r.total), r2(r.weighted), r.complete?'Complete':`${r.missing} item(s) not marked`]);
+  return [head, ...rows];
+}
+
+/* =====================================================================
+   Rendering: shell
+   ===================================================================== */
+function setTab(t){ state.tab=t; $$('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t)); render(); window.scrollTo(0,0); }
+$('#tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) setTab(b.dataset.tab); });
+function render(){
+  $('#hCourse').textContent=state.settings.courseTitle;
+  $('#hProject').textContent=state.settings.projectTitle;
+  const v=$('#view'); $('#sticky').classList.add('hidden'); document.body.classList.remove('has-sticky');
+  ({students:renderStudents, mark:renderMark, peer:renderPeer, reports:renderReports, analysis:renderAnalysis, settings:renderSettings}[state.tab])(v);
+}
+
+/* =====================================================================
+   Tab 1: Students
+   ===================================================================== */
+let rosterPreview=null;
+function parseRoster(rows){
+  if (!rows.length) return [];
+  const h=rows[0].map(x=>x.toLowerCase());
+  const hasHeader = h.some(x=>/id|name|group|team|ccid/.test(x)) && !/^\d{5,}$/.test(rows[0][0]);
+  let iId=0,iName=1,iGroup=2,iFirst=-1,iLast=-1, data=rows;
+  if (hasHeader){
+    data=rows.slice(1);
+    const f=re=>h.findIndex(x=>re.test(x));
+    iId=f(/student.?(id|number|#)|^id$|^sid$|^ccid$|^id\b|number/); if(iId<0) iId=f(/id/);
+    iGroup=f(/group|team/);
+    iFirst=f(/first/); iLast=f(/last|surname|family/);
+    iName=f(/^name$|full.?name|student.?name|^name\b/); if(iName<0 && iFirst<0) iName=f(/name/);
+    if (iId<0) iId=0; if (iGroup<0) iGroup=2;
+  }
+  return data.map(r=>{
+    const name = iName>=0 && r[iName] ? r[iName] : [r[iFirst]||'', r[iLast]||''].join(' ').trim();
+    let group = String(r[iGroup]||'').trim(); if (/^\d+$/.test(group)) group='Group '+group;
+    return {id:normId(r[iId]), name:String(name).trim(), group};
+  }).filter(s=>s.id && s.id.toLowerCase()!=='id');
+}
+function renderStudents(v){
+  const gs=groups();
+  v.innerHTML=`
+  ${!state.students.length?`<div class="card"><h2>Welcome – four steps</h2>
+    <div class="steps"><div><b>1 · Students</b>Paste or upload the class list (ID, Name, Group).</div>
+    <div><b>2 · Mark</b>Pick a group, click a level for each criterion. Everything saves automatically.</div>
+    <div><b>3 · Peer review</b>Load the peer-review Google Sheet; averages fill the peer criteria.</div>
+    <div><b>4 · Reports</b>Print or save group and class reports; download Excel for analysis.</div></div></div>`:''}
+  <div class="grid2">
+    <div class="card">
+      <h2>Add students</h2>
+      <p class="lead">Copy three columns from Excel or Google Sheets – <b>ID, Name, Group</b> – and paste below, or upload a .csv/.xlsx file. A header row is optional.</p>
+      <textarea id="rosterPaste" rows="7" placeholder="1867942&#9;Jane Doe&#9;Group 1&#10;1867943&#9;John Smith&#9;Group 1"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="rosterParse">Read pasted list</button>
+        <label class="btn">Upload file…<input type="file" id="rosterFile" accept=".csv,.txt,.tsv,.xlsx,.xls" hidden></label>
+      </div>
+      <div id="rosterPrev"></div>
+    </div>
+    <div class="card">
+      <h2>Class at a glance</h2>
+      <p class="lead">${state.students.length} students in ${gs.length} groups</p>
+      <div>${gs.map(g=>{ const n=members(g).length; return `<span class="chip ${n<3||n>5?'warn':''}" title="${n<3||n>5?'Group size outside 3–5':''}">${esc(g)} · ${n}</span>`; }).join('') || '<span class="muted">No students yet.</span>'}</div>
+      ${state.students.length?`<div class="row" style="margin-top:14px"><button class="btn primary" data-go="mark">Start marking →</button></div>`:''}
+    </div>
+  </div>
+  ${state.students.length?`<div class="card">
+    <div class="row" style="justify-content:space-between"><h2>Class list</h2>
+      <div class="row"><input type="text" id="rosterFilter" placeholder="Search…"><button class="btn" id="addStudent">+ Add student</button><button class="btn danger" id="clearRoster">Remove all</button></div></div>
+    <p class="lead small">Edit any cell directly; changes save automatically.</p>
+    <div style="max-height:520px;overflow:auto"><table class="t" id="rosterTbl"><thead><tr><th style="width:150px">Student ID</th><th>Name</th><th style="width:170px">Group</th><th style="width:60px"></th></tr></thead><tbody>
+    ${sortedStudents().map(s=>`<tr data-id="${esc(s.id)}"><td><input type="text" data-f="id" value="${esc(s.id)}" style="width:130px"></td><td><input type="text" data-f="name" value="${esc(s.name)}" style="width:100%"></td><td><input type="text" data-f="group" list="groupList" value="${esc(s.group)}" style="width:150px"></td><td><button class="btn sm danger" data-del="${esc(s.id)}" title="Remove">✕</button></td></tr>`).join('')}
+    </tbody></table><datalist id="groupList">${gs.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div></div>`:''}`;
+  v.querySelector('[data-go]')?.addEventListener('click',()=>setTab('mark'));
+  $('#rosterParse').onclick=()=>{ rosterPreview=parseRoster(parseCSV($('#rosterPaste').value)); showRosterPreview(); };
+  $('#rosterFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const t=await readFileAsTable(f); rosterPreview=parseRoster(t.byTab[t.tabs[0]]); showRosterPreview(); }catch(err){ toast(err.message,5000);} e.target.value=''; };
+  const tbl=$('#rosterTbl');
+  if (tbl){
+    tbl.addEventListener('change', e=>{
+      const inp=e.target.closest('input[data-f]'); if(!inp) return;
+      const tr=inp.closest('tr'), s=state.students.find(x=>x.id===tr.dataset.id); if(!s) return;
+      const f=inp.dataset.f, val=inp.value.trim();
+      if (f==='id'){ if(!val || state.students.some(x=>x!==s&&x.id===val)){ toast('Student ID must be unique and not empty'); inp.value=s.id; return; } renameStudentId(s.id,val); tr.dataset.id=val; }
+      else s[f]=val;
+      saveRoster();
+    });
+    tbl.addEventListener('click', async e=>{ const b=e.target.closest('[data-del]'); if(!b) return;
+      const s=state.students.find(x=>x.id===b.dataset.del);
+      if (await ask(`Remove ${esc(s.name)} (${esc(s.id)}) from the class list? Their marks stay in the Google Sheet but no longer count.`,'Remove',true)){
+        state.students=state.students.filter(x=>x!==s); saveRoster(); render(); } });
+    $('#rosterFilter').oninput=e=>{ const q=e.target.value.toLowerCase(); $$('#rosterTbl tbody tr').forEach(tr=>{ tr.style.display=[...tr.querySelectorAll('input')].some(i=>i.value.toLowerCase().includes(q))?'':'none'; }); };
+    $('#addStudent').onclick=()=>{ let i=1; while(state.students.some(s=>s.id==='NEW'+i)) i++; state.students.push({id:'NEW'+i, name:'', group:groups()[0]||'Group 1'}); saveRoster(); render(); toast('Row added – type the real ID, name and group'); };
+    $('#clearRoster').onclick=async()=>{ if(await ask('Remove every student from the class list?','Remove all',true)){ state.students=[]; saveRoster(); render(); } };
+  }
+}
+function renameStudentId(oldId,newId){
+  const s=state.students.find(x=>x.id===oldId); s.id=newId;
+  Object.keys(state.marks).forEach(k=>{ const m=state.marks[k]; if(m.scope==='Individual'&&m.target===oldId){ const nk=mkey('Individual',newId,m.critId); state.marks[nk]={...m,target:newId}; queueMark(nk);} });
+  const fk='Individual|'+oldId; if(state.feedback[fk]){ state.feedback['Individual|'+newId]={...state.feedback[fk],target:newId}; queueFb('Individual|'+newId); }
+}
+function showRosterPreview(){
+  const p=rosterPreview||[], el=$('#rosterPrev');
+  if (!p.length){ el.innerHTML='<div class="note warn">No students found. Make sure each line has ID, Name and Group.</div>'; return; }
+  const ng=new Set(p.map(s=>s.group)).size, noGroup=p.filter(s=>!s.group).length;
+  el.innerHTML=`<div class="note">Found <b>${p.length}</b> students in <b>${ng}</b> groups${noGroup?` – <b>${noGroup}</b> without a group`:''}. First row: ${esc(p[0].id)} · ${esc(p[0].name)} · ${esc(p[0].group||'(no group)')}</div>
+   <div class="row">${state.students.length?`<button class="btn primary" id="rpReplace">Replace current list</button><button class="btn" id="rpMerge">Add / update</button>`:`<button class="btn primary" id="rpReplace">Use this list</button>`}<button class="btn" id="rpCancel">Cancel</button></div>`;
+  $('#rpReplace').onclick=()=>{ state.students=dedupe(p); finishRoster(); };
+  $('#rpMerge')&&( $('#rpMerge').onclick=()=>{ const m=new Map(state.students.map(s=>[s.id,s])); p.forEach(s=>m.set(s.id,s)); state.students=[...m.values()]; finishRoster(); } );
+  $('#rpCancel').onclick=()=>{ rosterPreview=null; el.innerHTML=''; };
+}
+function dedupe(list){ const m=new Map(); list.forEach(s=>m.set(s.id,s)); return [...m.values()]; }
+function finishRoster(){ rosterPreview=null; saveRoster(true); render(); }
+let rosterT=null;
+function saveRoster(now){ clearTimeout(rosterT); const go=()=>op(call('api_saveStudents', state.students), now?'Class list saved':null).catch(()=>{}); if(now) go(); else { setStatus('pending'); rosterT=setTimeout(go,600);} }
+
+/* =====================================================================
+   Tab 2: Mark
+   ===================================================================== */
+function levelPts(c,l){ return quarter((+c.max||0)*l.pct/100); }
+function critRow(scope, target, c, compact){
+  const key=mkey(scope,target,c.id), m=state.marks[key]||{}, p=getPts(key);
+  const peer = c.source!=='Manual' ? state.peer[target] : null;
+  const pv = peer ? (c.source==='Peer: Teamwork'?peer.teamwork:peer.ethics) : null;
+  return `<div class="crit ${p!=null?'done':''}" data-key="${esc(key)}" data-max="${c.max}">
+    <div class="crit-head"><div class="crit-name"><span class="id">${esc(c.id)}</span>${esc(c.name)} <span class="mx">/ ${fmt(c.max)}</span>${c.source!=='Manual'?'<span class="badge">peer review</span>':''}</div>
+    ${c.guidance?'<button class="guide-btn" data-guide>What to look for</button>':''}</div>
+    ${c.guidance?`<div class="guide hidden">${esc(c.guidance)}</div>`:''}
+    ${c.source!=='Manual'?`<div class="peerinfo">${pv!=null?`Peer average ${fmt(pv)} / ${peer.scale} from ${peer.n} evaluator(s)${m.level==='Peer'?' – applied':''}`:'Awaiting peer-review import (tab 3) – or enter points manually'}</div>`:''}
+    <div class="ctrl">
+      <div class="lvls">${state.settings.levels.map(l=>`<button class="lvl ${m.level===l.label?'on':''}" data-pct="${l.pct}" data-label="${esc(l.label)}" title="${l.pct}% of ${fmt(c.max)}">${esc(l.label)}<small>${fmt(levelPts(c,l))}</small></button>`).join('')}</div>
+      <span class="nowrap"><input type="number" class="pts" step="0.25" min="0" max="${c.max}" value="${p??''}" placeholder="pts"> / ${fmt(c.max)}</span>
+      ${compact && !m.comment ? '<button class="guide-btn" data-addc>+ comment</button>' : ''}
+      <input type="text" class="cmt ${compact && !m.comment ? 'hidden' : ''}" placeholder="Comment (optional)" value="${esc(m.comment||'')}">
+    </div></div>`;
+}
+function fbBlock(scope, target, label){
+  const k=scope+'|'+target, f=state.feedback[k]||{};
+  return `<div class="fb" data-fb="${esc(k)}">
+    <textarea class="fb-text" rows="2" placeholder="${esc(label)}">${esc(f.text||'')}</textarea>
+    <div class="fbrow"><span class="small muted" style="align-self:center">Adjustment (± points, e.g. late penalty)</span>
+      <input type="number" class="fb-adj" step="0.25" value="${f.adj??''}" placeholder="0">
+      <input type="text" class="fb-reason" placeholder="Reason for adjustment" value="${esc(f.adjReason||'')}"></div></div>`;
+}
+function renderMark(v){
+  const gs=groups();
+  if (!gs.length){ v.innerHTML=`<div class="card empty">Add the class list first.<br><br><button class="btn primary" onclick="setTab('students')">Go to Students</button></div>`; return; }
+  if (!state.group || !gs.includes(state.group)) state.group=gs[0];
+  const g=state.group, ms=members(g), G=critsOf('Group'), I=critsOf('Individual');
+  const cats=[...new Set(G.map(c=>c.category))];
+  v.innerHTML=`
+   <div class="pills" id="pills">${gs.map(x=>pillHTML(x)).join('')}</div>
+   <div class="card">
+     <div class="secthead"><h2>${esc(g)} — Group part</h2><span class="muted">same mark for all ${ms.length} members · <b data-t="gpart"></b></span></div>
+     ${cats.map(cat=>`<div class="cat">${esc(cat)}</div>${G.filter(c=>c.category===cat).map(c=>critRow('Group',g,c)).join('')}`).join('')}
+     <div class="cat">Overall feedback to the group</div>
+     ${fbBlock('Group',g,'Overall feedback to the group (appears on the group report)')}
+   </div>
+   <div class="card">
+     <div class="secthead"><h2>${esc(g)} — Individual part</h2><span class="muted">${I.map(c=>esc(c.name)).join(' · ')}</span></div>
+     <div class="students">${ms.map(s=>`<div class="scard" data-sid="${esc(s.id)}">
+        <div class="row" style="justify-content:space-between"><div><h4>${esc(s.name||'(no name)')}</h4><div class="sid">${esc(s.id)}</div></div>
+        <div class="right"><div class="tot" data-t="stot" data-id="${esc(s.id)}"></div><div class="small muted" data-t="sind" data-id="${esc(s.id)}"></div></div></div>
+        ${I.map(c=>critRow('Individual',s.id,c,true)).join('')}
+        ${fbBlock('Individual',s.id,'Comment for this student (optional)')}
+      </div>`).join('') || '<div class="muted">No students in this group.</div>'}</div>
+   </div>`;
+  const st=$('#sticky'); st.classList.remove('hidden'); document.body.classList.add('has-sticky');
+  const gi=gs.indexOf(g);
+  st.innerHTML=`<button class="btn" id="prevG" ${gi===0?'disabled':''}>← Previous group</button>
+    <div><div class="big">${esc(g)}: <span data-t="gpart2"></span></div><div class="mem" data-t="mems"></div></div>
+    <div style="flex:1"></div><span class="small muted" data-t="gprog"></span>
+    <button class="btn primary" id="nextG" ${gi===gs.length-1?'disabled':''}>Next group →</button>`;
+  $('#prevG').onclick=()=>{ state.group=gs[gi-1]; render(); window.scrollTo(0,0); };
+  $('#nextG').onclick=()=>{ state.group=gs[gi+1]; render(); window.scrollTo(0,0); };
+  $('#pills').onclick=e=>{ const b=e.target.closest('.pill'); if(b){ state.group=b.dataset.g; render(); } };
+  updateTotals();
+}
+function pillHTML(g){ const pr=groupProgress(g), gr=groupRes(g);
+  return `<button class="pill ${g===state.group?'on':''}" data-g="${esc(g)}"><div class="nm">${esc(g)}</div>
+    <div class="meta">${members(g).length} students · group ${fmt(gr.total,1)}/${fmt(gr.max)}</div><div class="pr"><i style="width:${pr.pct}%"></i></div></button>`; }
+function updateTotals(){
+  if (state.tab!=='mark') return;
+  const g=state.group, gr=groupRes(g), MT=maxTotal(), W=+state.settings.weight||20;
+  const gtxt=`${fmt(gr.total)} / ${fmt(gr.max)}${gr.adj?` (incl. ${gr.adj>0?'+':''}${fmt(gr.adj)} adj.)`:''}`;
+  $$('[data-t="gpart"]').forEach(e=>e.textContent=gtxt);
+  $$('[data-t="gpart2"]').forEach(e=>e.textContent='group part '+gtxt);
+  const ms=members(g);
+  $$('[data-t="mems"]').forEach(e=>e.innerHTML=ms.map(s=>{ const r=studRes(s,gr); return `${esc(s.name.split(' ')[0]||s.id)} <b>${fmt(r.total,1)}</b>/${fmt(MT)}`; }).join(' · '));
+  ms.forEach(s=>{ const r=studRes(s,gr);
+    const t=$(`[data-t="stot"][data-id="${CSS.escape(s.id)}"]`); if(t) t.textContent=`${fmt(r.total)} / ${fmt(MT)}  (${fmt(r.weighted)} / ${fmt(W)})`;
+    const i=$(`[data-t="sind"][data-id="${CSS.escape(s.id)}"]`); if(i) i.textContent=`individual ${fmt(r.ind)} / ${fmt(maxOf('Individual'))}`; });
+  const pr=groupProgress(g);
+  $$('[data-t="gprog"]').forEach(e=>e.textContent=`${pr.done} of ${pr.n} items marked`);
+  const pill=$(`.pill[data-g="${CSS.escape(g)}"]`); if(pill) pill.outerHTML=pillHTML(g);
+}
+function setMark(key, patch){
+  const [scope,target,critId]=key.split('|');
+  const m=state.marks[key]||{scope,target,critId,level:'',points:null,comment:''};
+  Object.assign(m, patch); state.marks[key]=m; queueMark(key);
+}
+function refreshCrit(el){
+  const key=el.dataset.key, m=state.marks[key]||{}, p=getPts(key);
+  el.classList.toggle('done', p!=null);
+  $$('.lvl', el).forEach(b=>b.classList.toggle('on', b.dataset.label===m.level));
+  const inp=$('.pts', el); if (document.activeElement!==inp) inp.value = p ?? '';
+}
+const view=$('#view');
+view.addEventListener('click', e=>{
+  if (state.tab!=='mark') return;
+  const gb=e.target.closest('[data-guide]'); if (gb){ gb.closest('.crit').querySelector('.guide').classList.toggle('hidden'); return; }
+  const ac=e.target.closest('[data-addc]'); if (ac){ const i=ac.closest('.crit').querySelector('.cmt'); i.classList.remove('hidden'); ac.remove(); i.focus(); return; }
+  const b=e.target.closest('.lvl'); if (!b) return;
+  const el=b.closest('.crit'), key=el.dataset.key, c=crit(key.split('|')[2]);
+  const m=state.marks[key];
+  if (m && m.level===b.dataset.label){ setMark(key,{level:'',points:null}); }   // click again to clear
+  else setMark(key, {level:b.dataset.label, points:levelPts(c,{pct:+b.dataset.pct})});
+  refreshCrit(el); updateTotals();
+});
+view.addEventListener('input', e=>{
+  if (state.tab!=='mark') return;
+  const t=e.target, el=t.closest('.crit');
+  if (el && t.classList.contains('pts')){
+    const key=el.dataset.key, max=+el.dataset.max, raw=t.value.trim();
+    if (raw===''){ t.classList.remove('bad'); setMark(key,{points:null, level:''}); }
+    else { const x=+raw; if (isNaN(x)||x<0||x>max){ t.classList.add('bad'); return; } t.classList.remove('bad');
+      const c=crit(key.split('|')[2]); const lv=state.settings.levels.find(l=>levelPts(c,l)===x);
+      const cur=state.marks[key]; const keepPeer = cur && cur.level==='Peer' && cur.points===x;
+      setMark(key,{points:x, level: keepPeer ? 'Peer' : (lv?lv.label:'Custom')}); }
+    refreshCrit(el); updateTotals(); return;
+  }
+  if (el && t.classList.contains('cmt')){ setMark(el.dataset.key,{comment:t.value}); return; }
+  const fb=t.closest('[data-fb]');
+  if (fb){ const k=fb.dataset.fb, [scope,target]=[k.split('|')[0], k.slice(k.indexOf('|')+1)];
+    const f=state.feedback[k]||{scope,target,text:'',adj:null,adjReason:''};
+    if (t.classList.contains('fb-text')) f.text=t.value;
+    if (t.classList.contains('fb-reason')) f.adjReason=t.value;
+    if (t.classList.contains('fb-adj')){ const x=t.value.trim()===''?null:+t.value; if(x!==null&&isNaN(x)) return; f.adj=x; }
+    state.feedback[k]=f; queueFb(k); if (t.classList.contains('fb-adj')) updateTotals(); }
+});
+view.addEventListener('change', e=>{ if(state.tab==='mark' && e.target.classList.contains('pts')){ const el=e.target.closest('.crit'); e.target.classList.remove('bad'); refreshCrit(el);} });
+
+/* =====================================================================
+   Tab 3: Peer review import
+   ===================================================================== */
+let peerRaw=null, peerCalc=null;
+const WORD_SCORES={rarely:1,never:1,sometimes:2,usually:3,often:3,consistently:4,always:4};
+function parseScore(v, scale){
+  const s=String(v??'').trim(); if(!s) return null;
+  const m=s.match(/^-?\d+(\.\d+)?/); let x=m?+m[0]:null;
+  if (x===null){ const w=s.toLowerCase().match(/[a-z]+/); if(w && WORD_SCORES[w[0]]!==undefined) x=WORD_SCORES[w[0]]; }
+  if (x===null || x<0 || (scale && x>scale)) return null;
+  return x;
+}
+function tableFromValues(values){
+  const start=values.findIndex(r=>r.filter(x=>String(x).trim()!=='').length>=2);
+  if (start<0) return {headers:[], rows:[]};
+  const headers=values[start].map((h,i)=>String(h).trim()||`Column ${i+1}`);
+  return {headers, rows:values.slice(start+1).filter(r=>r.some(x=>String(x).trim()!==''))};
+}
+function guessMap(){
+  const H=peerRaw.headers, rows=peerRaw.rows, saved=state.settings.peerMap;
+  const has=n=>H.includes(n);
+  if (saved && has(saved.evaluee) && (saved.team||[]).every(has) && (saved.eth||[]).every(has)) return clone(saved);
+  const scoreish=i=>{ const vals=rows.map(r=>r[i]).filter(x=>String(x??'').trim()!==''); return vals.length && vals.filter(x=>parseScore(x,10)!==null).length/vals.length>=0.6; };
+  const roster=new Set(state.students.map(s=>s.id));
+  const idish=i=>{ const vals=rows.map(r=>r[i]).filter(x=>String(x??'').trim()!==''); return vals.length && vals.filter(x=>roster.has(normId(x))||/^\d{5,}(\.0+)?$/.test(String(x).trim())).length/vals.length>=0.6; };
+  const find=(re,pred)=>{ const hit=H.findIndex((h,i)=>re.test(h)&&(!pred||pred(i))); return hit>=0||!pred?hit:H.findIndex(h=>re.test(h)&&/id|number|#/i.test(h)); };
+  let ee=find(/evaluee|ratee|rated|being evaluated|peer.?id|target|member.?id|teammate/i, idish);
+  let er=find(/evaluator|rater|reviewer|submitted.?by|your.?id|assessor|^student.?id$/i, idish);
+  if (ee<0){ const ids=H.map((h,i)=>i).filter(idish); ee=ids.length>1?ids[1]:ids[0]??-1; if(er<0&&ids.length>1) er=ids[0]; }
+  if (er===ee) er=-1;
+  const ts=find(/time|date|submitted/i);
+  const team=[], eth=[];
+  H.forEach((h,i)=>{ if(i===ee||i===er||i===ts||!scoreish(i)) return;
+    if (/ethic|edi\b|equity|inclus|accountab|integrity|respect|divers|fair/i.test(h)) eth.push(h);
+    else if (/team|contribut|communicat|coordinat|lead|follow|conflict|workload|meeting|respons|reliab|cooperat|collab|q\d|item|rating|score/i.test(h)) team.push(h); });
+  return {evaluee:H[ee]??'', evaluator:H[er]??'', ts:H[ts]??'', team, eth, scale:4, excludeSelf:true, latestOnly:true};
+}
+function renderPeer(v){
+  const pc=critsOf('Individual').filter(c=>c.source!=='Manual');
+  v.innerHTML=`
+  <div class="card"><h2>Peer-review results</h2>
+    <p class="lead">Load the Google Sheet that collects the peer evaluations. The platform averages the ratings each student <i>received</i> from group members and converts them to points for ${pc.map(c=>`<b>${esc(c.id)} ${esc(c.name)}</b> (/${fmt(c.max)})`).join(' and ')||'the peer criteria'}.</p>
+    <div class="note">This is a general importer that works with any layout of one row per evaluation. Once you share the actual peer-review sheet, the column mapping below can be fixed so this becomes a one-click step.</div>
+    <div class="grid2" style="margin-top:12px">
+      <div><h3>Option A · Google Sheet link</h3>
+        <div class="row"><input type="url" id="peerUrl" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:240px" value="${esc(state.settings.peerUrl||'')}">
+        <button class="btn primary" id="peerLoad">Load</button></div>
+        <div class="small muted" style="margin-top:4px">${IS_GAS?'Your Google account must be able to open the sheet.':'Available when the platform runs from your Google Sheet.'}</div></div>
+      <div><h3>Option B · Upload a file</h3>
+        <label class="btn">Choose .csv or .xlsx…<input type="file" id="peerFile" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden></label>
+        <div class="small muted" style="margin-top:4px">In Google Sheets: File › Download › .csv or .xlsx</div></div>
+    </div>
+  </div>
+  <div id="peerMapCard"></div><div id="peerResult"></div>
+  ${Object.keys(state.peer).length?`<div class="card"><h3>Currently stored peer results</h3><p class="lead small">${Object.keys(state.peer).length} students have imported peer averages (PeerImport tab of the Google Sheet).</p></div>`:''}`;
+  $('#peerLoad').onclick=async()=>{
+    const url=$('#peerUrl').value.trim(); if(!url){ toast('Paste the Google Sheet link first'); return; }
+    $('#peerLoad').disabled=true; $('#peerLoad').textContent='Loading…';
+    try{ const r=await call('api_readExternalSheet', url, null); state.settings.peerUrl=url; saveSettings().catch(()=>{});
+      peerRaw={...tableFromValues(r.values), label:`${r.title} › ${r.tab}`, tabs:r.tabs, tab:r.tab, url}; renderPeerMap(); }
+    catch(e){ toast(e.message||String(e), 6000); }
+    finally{ $('#peerLoad').disabled=false; $('#peerLoad').textContent='Load'; }
+  };
+  $('#peerFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
+    try{ const t=await readFileAsTable(f); const pick=t.tabs.find(n=>t.byTab[n].length>1)||t.tabs[0];
+      peerRaw={...tableFromValues(t.byTab[pick]), label:`${f.name} › ${pick}`, tabs:t.tabs, tab:pick, file:t, fname:f.name}; renderPeerMap(); }
+    catch(err){ toast(err.message,5000); } e.target.value=''; };
+  if (peerRaw) renderPeerMap();
+}
+function renderPeerMap(){
+  const el=$('#peerMapCard'); if(!el) return;
+  const H=peerRaw.headers;
+  if (!H.length){ el.innerHTML='<div class="card note warn">That sheet looks empty.</div>'; return; }
+  const map=peerRaw.map||(peerRaw.map=guessMap());
+  const sample=h=>{ const i=H.indexOf(h); const v=peerRaw.rows.map(r=>r[i]).find(x=>String(x??'').trim()!==''); return v===undefined?'':String(v).slice(0,40); };
+  const opt=(sel,none)=>`${none?`<option value="">${none}</option>`:''}${H.map(h=>`<option ${h===sel?'selected':''}>${esc(h)}</option>`).join('')}`;
+  el.innerHTML=`<div class="card"><h2>Match the columns</h2>
+    <p class="lead">Source: <b>${esc(peerRaw.label)}</b> · ${peerRaw.rows.length} rows. Suggestions are pre-selected – check them.</p>
+    ${peerRaw.tabs&&peerRaw.tabs.length>1?`<div class="row" style="margin-bottom:10px"><span>Tab:</span><select id="pmTab">${peerRaw.tabs.map(t=>`<option ${t===peerRaw.tab?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`:''}
+    <div class="grid2">
+      <div>
+        <table class="t"><tbody>
+        <tr><td><b>Student being rated</b> (ID)</td><td><select id="pmEE">${opt(map.evaluee,'— choose —')}</select></td></tr>
+        <tr><td>Student giving the rating (ID)<div class="small muted">optional – to skip self-ratings and repeats</div></td><td><select id="pmER">${opt(map.evaluator,'— none —')}</select></td></tr>
+        <tr><td>Timestamp<div class="small muted">optional – keeps the latest version</div></td><td><select id="pmTS">${opt(map.ts,'— none / use row order —')}</select></td></tr>
+        <tr><td>Rating scale maximum</td><td><input type="number" id="pmScale" min="1" step="1" value="${map.scale}" style="width:70px"> <span class="small muted">1 Rarely … 4 Consistently</span></td></tr>
+        </tbody></table>
+        <label class="row small" style="margin-top:8px"><input type="checkbox" id="pmSelf" ${map.excludeSelf?'checked':''}> Ignore self-ratings</label>
+        <label class="row small"><input type="checkbox" id="pmLatest" ${map.latestOnly?'checked':''}> If someone resubmitted, keep only their latest rating of each member</label>
+      </div>
+      <div style="max-height:360px;overflow:auto">
+        <table class="t"><thead><tr><th>Column</th><th class="center">Teamwork</th><th class="center">Ethics / EDI</th><th>Example</th></tr></thead><tbody>
+        ${H.map(h=>`<tr><td>${esc(h)}</td><td class="center"><input type="checkbox" data-pm="team" value="${esc(h)}" ${map.team.includes(h)?'checked':''}></td><td class="center"><input type="checkbox" data-pm="eth" value="${esc(h)}" ${map.eth.includes(h)?'checked':''}></td><td class="small muted">${esc(sample(h))}</td></tr>`).join('')}
+        </tbody></table>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" id="pmCalc">Calculate peer averages</button></div>
+  </div>`;
+  const readMap=()=>{ peerRaw.map={evaluee:$('#pmEE').value, evaluator:$('#pmER').value, ts:$('#pmTS').value, scale:+$('#pmScale').value||4,
+    excludeSelf:$('#pmSelf').checked, latestOnly:$('#pmLatest').checked,
+    team:$$('[data-pm="team"]:checked').map(x=>x.value), eth:$$('[data-pm="eth"]:checked').map(x=>x.value)}; return peerRaw.map; };
+  $('#pmCalc').onclick=()=>{ const m=readMap(); if(!m.evaluee){ toast('Choose the column with the ID of the student being rated'); return; }
+    if(!m.team.length&&!m.eth.length){ toast('Tick at least one rating column'); return; }
+    peerCalc=computePeer(m); renderPeerResult(); };
+  $('#pmTab')&&($('#pmTab').onchange=async e=>{ const tab=e.target.value;
+    try{ if(peerRaw.file){ peerRaw={...peerRaw, ...tableFromValues(peerRaw.file.byTab[tab]), tab, label:`${peerRaw.fname} › ${tab}`, map:null}; }
+      else { const r=await call('api_readExternalSheet', peerRaw.url, tab); peerRaw={...peerRaw, ...tableFromValues(r.values), tab:r.tab, label:`${r.title} › ${r.tab}`, map:null}; }
+      peerCalc=null; renderPeerMap(); $('#peerResult').innerHTML=''; }catch(err){ toast(err.message||String(err),5000);} });
+}
+function computePeer(m){
+  const H=peerRaw.headers, ix=n=>n?H.indexOf(n):-1;
+  const iEE=ix(m.evaluee), iER=ix(m.evaluator), iTS=ix(m.ts), iT=m.team.map(ix), iE=m.eth.map(ix);
+  const pairs=new Map();
+  peerRaw.rows.forEach((r,i)=>{
+    const ee=normId(r[iEE]); if(!ee) return;
+    const er = iER>=0 ? normId(r[iER]) : '';
+    if (m.excludeSelf && er && er===ee) return;
+    const t = iTS>=0 ? Date.parse(r[iTS]) : NaN; const order = isNaN(t) ? i : t;
+    const key = m.latestOnly && er ? er+'>'+ee : 'row'+i;
+    const rowMean=cols=>{ const v=cols.map(c=>parseScore(r[c],m.scale)).filter(x=>x!==null); return v.length?mean(v):null; };
+    const rec={ee, er:er||('row'+i), order, team:rowMean(iT), eth:rowMean(iE)};
+    const prev=pairs.get(key); if(!prev || order>=prev.order) pairs.set(key, rec);
+  });
+  const by={};
+  pairs.forEach(rec=>{ const b=by[rec.ee]||(by[rec.ee]={team:[],eth:[],ers:new Set()}); if(rec.team!=null) b.team.push(rec.team); if(rec.eth!=null) b.eth.push(rec.eth); b.ers.add(rec.er); });
+  const roster=new Set(state.students.map(s=>s.id));
+  const list=state.students.map(s=>{ const b=by[s.id]; return {id:s.id, teamwork:b&&b.team.length?r4(mean(b.team)):null, ethics:b&&b.eth.length?r4(mean(b.eth)):null, n:b?b.ers.size:0, scale:m.scale}; });
+  const unmatched=Object.keys(by).filter(id=>!roster.has(id));
+  return {list, unmatched, map:m};
+}
+function renderPeerResult(){
+  const el=$('#peerResult'), pc=critsOf('Individual').filter(c=>c.source!=='Manual');
+  const {list, unmatched, map}=peerCalc, got=list.filter(x=>x.n>0);
+  const ptsFor=(p,c)=>{ const v=c.source==='Peer: Teamwork'?p.teamwork:p.ethics; return v==null?null:r2(v/p.scale*c.max); };
+  el.innerHTML=`<div class="card"><h2>Preview</h2>
+    <p class="lead">${got.length} of ${list.length} students received ratings.${unmatched.length?` <span class="chip warn">${unmatched.length} ID(s) in the sheet are not in the class list: ${esc(unmatched.slice(0,8).join(', '))}${unmatched.length>8?'…':''}</span>`:''}</p>
+    <div style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>Group</th><th>Student</th><th class="num">Evaluators</th><th class="num">Teamwork avg / ${map.scale}</th><th class="num">Ethics/EDI avg / ${map.scale}</th>${pc.map(c=>`<th class="num">${esc(c.id)} pts / ${fmt(c.max)}</th>`).join('')}</tr></thead><tbody>
+    ${sortedStudents().map(s=>{ const p=list.find(x=>x.id===s.id); return `<tr><td>${esc(s.group)}</td><td>${esc(s.name)} <span class="muted small">${esc(s.id)}</span></td><td class="num">${p.n||'<span class="chip warn">0</span>'}</td><td class="num">${fmt(p.teamwork)}</td><td class="num">${fmt(p.ethics)}</td>${pc.map(c=>`<td class="num">${fmt(ptsFor(p,c))}</td>`).join('')}</tr>`; }).join('')}
+    </tbody></table></div>
+    <label class="row small" style="margin-top:10px"><input type="checkbox" id="pOverwrite"> Also replace peer criteria I already marked by hand</label>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="pApply">Apply to marks</button><span class="small muted">Students without ratings are left unmarked so you can decide.</span></div></div>`;
+  $('#pApply').onclick=async()=>{
+    const over=$('#pOverwrite').checked; let applied=0, skipped=0;
+    got.forEach(p=>{ state.peer[p.id]={teamwork:p.teamwork, ethics:p.ethics, n:p.n, scale:p.scale};
+      pc.forEach(c=>{ const v=ptsFor(p,c); if(v==null) return; const key=mkey('Individual',p.id,c.id), cur=state.marks[key];
+        if (cur && cur.points!=null && cur.level!=='Peer' && !over){ skipped++; return; }
+        const avg=c.source==='Peer: Teamwork'?p.teamwork:p.ethics;
+        setMark(key,{level:'Peer', points:v, comment:`Peer average ${fmt(avg)} / ${p.scale} from ${p.n} evaluator(s)`}); applied++; }); });
+    state.settings.peerMap=map;
+    try{ await op(call('api_savePeer', got, peerRaw.label)); await saveSettings(); }catch(e){}
+    toast(`Applied ${applied} peer marks${skipped?` · ${skipped} hand-entered marks kept`:''}`, 4000);
+    render();
+  };
+}
+
+/* =====================================================================
+   Charts (inline SVG, single hue, hover tooltips)
+   ===================================================================== */
+function svgHist(vals, title){
+  const bins=Array(10).fill(0); vals.forEach(v=>bins[Math.min(9,Math.floor(v/10))]++);
+  const W=560,H=210,L=34,B=30,T=14, mx=Math.max(1,...bins), bw=(W-L-10)/10;
+  const y=c=>T+(H-T-B)*(1-c/mx);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="${esc(title)}" class="bars">`;
+  const step=Math.max(1,Math.ceil(mx/4)); for(let c=0;c<=mx;c+=step){ s+=`<line x1="${L}" x2="${W-8}" y1="${y(c)}" y2="${y(c)}" stroke="var(--grid,#e8ebe9)"/><text x="${L-6}" y="${y(c)+4}" font-size="10.5" text-anchor="end" fill="#6b726e">${c}</text>`; }
+  bins.forEach((c,i)=>{ const x=L+i*bw+1, h=(H-T-B)*c/mx;
+    if (c) s+=`<rect class="b" x="${x}" y="${y(c)}" width="${bw-2}" height="${h}" rx="3" fill="var(--bar,#2f7a4a)" data-tip="${i*10}–${i===9?100:i*10+9.99}%: ${c} student(s)"/><text x="${x+bw/2-1}" y="${y(c)-4}" font-size="10.5" text-anchor="middle" fill="#1c1f1d">${c}</text>`;
+    s+=`<text x="${L+i*bw+bw/2}" y="${H-B+14}" font-size="10.5" text-anchor="middle" fill="#6b726e">${i*10}</text>`; });
+  s+=`<line x1="${L}" x2="${W-8}" y1="${H-B}" y2="${H-B}" stroke="#9aa39e"/><text x="${W/2}" y="${H-3}" font-size="11" text-anchor="middle" fill="#6b726e">Total mark (%)</text></svg>`;
+  return s;
+}
+function svgHBars(items, opts={}){
+  const max=opts.max??100, suf=opts.suffix??'%', W=640, L=opts.labelW??250, R=56, rowH=24, T=6;
+  const H=T+items.length*rowH+20;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" class="bars">`;
+  [0,25,50,75,100].forEach(p=>{ const x=L+(W-L-R)*p/100; s+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-20}" stroke="#e8ebe9"/><text x="${x}" y="${H-6}" font-size="10" text-anchor="middle" fill="#6b726e">${fmt(max*p/100,0)}${suf}</text>`; });
+  items.forEach((it,i)=>{ const y=T+i*rowH, w=it.value==null?0:(W-L-R)*clamp(it.value/max,0,1);
+    const lab=it.label.length>40?it.label.slice(0,38)+'…':it.label;
+    s+=`<text x="${L-8}" y="${y+15}" font-size="11.5" text-anchor="end" fill="#1c1f1d">${esc(lab)}</text>`;
+    if (it.value!=null) s+=`<rect class="b" x="${L}" y="${y+4}" width="${Math.max(w,1)}" height="${rowH-9}" rx="3" fill="var(--bar,#2f7a4a)" data-tip="${esc(it.tip||it.label)}"/><text x="${L+w+5}" y="${y+15}" font-size="11" fill="#1c1f1d">${fmt(it.value,1)}${suf}</text>`;
+    else s+=`<text x="${L+4}" y="${y+15}" font-size="11" fill="#9aa39e">not marked</text>`; });
+  return s+'</svg>';
+}
+document.addEventListener('mousemove', e=>{ const t=$('#tip'), el=e.target.closest&&e.target.closest('[data-tip]');
+  if(!el){ t.style.display='none'; return; } t.textContent=el.dataset.tip; t.style.display='block';
+  t.style.left=Math.min(e.clientX+12, innerWidth-310)+'px'; t.style.top=(e.clientY+14)+'px'; });
+
+/* =====================================================================
+   Reports
+   ===================================================================== */
+function reportHeader(title){
+  return `<h1>${esc(title)}</h1><div class="sub">${esc(state.settings.courseTitle)}<br>${esc(state.settings.projectTitle)}<br>Generated ${new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})} · ${esc(state.settings.marker)}</div>`;
+}
+function groupReportHTML(g, o){
+  const gr=groupRes(g), ms=members(g), G=critsOf('Group'), I=critsOf('Individual'), MT=maxTotal(), W=+state.settings.weight||20;
+  const cats=[...new Set(G.map(c=>c.category))], gf=state.feedback['Group|'+g]||{};
+  const res=ms.map(s=>({s, r:studRes(s,gr)}));
+  let h=`<div class="report">${reportHeader(g+' – marking report')}
+  <h2>Summary</h2><table><tr><th>Student ID</th><th>Name</th><th class="num">Group part /${fmt(gr.max)}</th><th class="num">Individual part /${fmt(maxOf('Individual'))}</th><th class="num">Total /${fmt(MT)}</th><th class="num">Project mark /${fmt(W)}</th><th>Status</th></tr>
+  ${res.map(({s,r})=>`<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td class="num">${fmt(r.g.total)}</td><td class="num">${fmt(r.ind)}</td><td class="num"><b>${fmt(r.total)}</b></td><td class="num"><b>${fmt(r.weighted)}</b></td><td>${r.complete?'Complete':`${r.missing} item(s) not marked`}</td></tr>`).join('')}</table>
+  <h2>Group part (same for all members)</h2><table><tr><th>Criterion</th><th>Level</th><th class="num">Points</th><th class="num">Max</th>${o.comments?'<th>Comment</th>':''}</tr>`;
+  cats.forEach(cat=>{ const cs=G.filter(c=>c.category===cat); let sub=0, subMax=0;
+    cs.forEach(c=>{ const m=state.marks[mkey('Group',g,c.id)]||{}, p=getPts(mkey('Group',g,c.id)); sub+=p||0; subMax+=+c.max;
+      h+=`<tr><td>${esc(c.id)} ${esc(c.name)}</td><td>${esc(m.level||'')}</td><td class="num">${fmt(p)}</td><td class="num">${fmt(c.max)}</td>${o.comments?`<td>${esc(m.comment||'')}</td>`:''}</tr>`; });
+    h+=`<tr class="sub"><td colspan="2">${esc(cat)} subtotal</td><td class="num">${fmt(sub)}</td><td class="num">${fmt(subMax)}</td>${o.comments?'<td></td>':''}</tr>`; });
+  if (gr.adj) h+=`<tr><td colspan="2">Adjustment${gf.adjReason?': '+esc(gf.adjReason):''}</td><td class="num">${gr.adj>0?'+':''}${fmt(gr.adj)}</td><td></td>${o.comments?'<td></td>':''}</tr>`;
+  h+=`<tr class="sub"><td colspan="2">Group part total</td><td class="num">${fmt(gr.total)}</td><td class="num">${fmt(gr.max)}</td>${o.comments?'<td></td>':''}</tr></table>`;
+  if (o.comments && gf.text) h+=`<h2>Feedback to the group</h2><div class="fb">${esc(gf.text)}</div>`;
+  h+=`<h2>Individual part</h2><table><tr><th>Student</th>${I.map(c=>`<th class="num">${esc(c.name)} /${fmt(c.max)}</th>`).join('')}<th class="num">Adj.</th><th class="num">Individual /${fmt(maxOf('Individual'))}</th></tr>
+    ${res.map(({s,r})=>`<tr><td>${esc(s.name)}</td>${I.map(c=>`<td class="num">${fmt(r.by[c.id])}</td>`).join('')}<td class="num">${r.adj?fmt(r.adj):''}</td><td class="num"><b>${fmt(r.ind)}</b></td></tr>`).join('')}</table>`;
+  if (o.peerDetail){
+    const rows=res.filter(({s})=>state.peer[s.id]);
+    if (rows.length) h+=`<h2>Peer-review averages received</h2><table><tr><th>Student</th><th class="num">Evaluators</th><th class="num">Teamwork</th><th class="num">Ethics / EDI</th></tr>${rows.map(({s})=>{const p=state.peer[s.id]; return `<tr><td>${esc(s.name)}</td><td class="num">${p.n}</td><td class="num">${fmt(p.teamwork)} / ${p.scale}</td><td class="num">${fmt(p.ethics)} / ${p.scale}</td></tr>`;}).join('')}</table>`;
+  }
+  if (o.comments){ const cm=res.map(({s})=>{ const f=state.feedback['Individual|'+s.id]||{}; const cs=I.map(c=>state.marks[mkey('Individual',s.id,c.id)]).filter(m=>m&&m.comment&&m.level!=='Peer').map(m=>m.comment);
+      const parts=[...cs, f.text, f.adj?`Adjustment ${f.adj>0?'+':''}${fmt(f.adj)}${f.adjReason?' ('+f.adjReason+')':''}`:''].filter(Boolean); return parts.length?`<tr><td>${esc(s.name)}</td><td>${esc(parts.join(' · '))}</td></tr>`:''; }).join('');
+    if (cm) h+=`<h2>Individual comments</h2><table><tr><th style="width:160px">Student</th><th>Comments</th></tr>${cm}</table>`; }
+  return h+`<div class="foot">${esc(state.settings.courseTitle)} · ${esc(g)}</div></div>`;
+}
+function classStats(){
+  const res=allResults(), done=res.filter(x=>x.r.complete), t=done.map(x=>x.r.pct);
+  return {res, done, t, mean:mean(t), median:median(t), sd:sd(t), min:t.length?Math.min(...t):null, max:t.length?Math.max(...t):null};
+}
+function classReportHTML(o){
+  const st=classStats(), MT=maxTotal(), W=+state.settings.weight||20, cs=critStats(), B=state.settings.gaBands;
+  const gs=groups();
+  let h=`<div class="report">${reportHeader('Class report')}
+   <h2>Overview</h2><table><tr><th>Students</th><th>Fully marked</th><th class="num">Mean %</th><th class="num">Median %</th><th class="num">SD</th><th class="num">Min %</th><th class="num">Max %</th></tr>
+   <tr><td>${state.students.length}</td><td>${st.done.length}</td><td class="num">${fmt(st.mean,1)}</td><td class="num">${fmt(st.median,1)}</td><td class="num">${fmt(st.sd,1)}</td><td class="num">${fmt(st.min,1)}</td><td class="num">${fmt(st.max,1)}</td></tr></table>
+   ${st.t.length?`<h2>Distribution of total marks (fully marked students)</h2>${svgHist(st.t,'Distribution of totals')}`:''}
+   <h2>Groups</h2><table><tr><th>Group</th><th class="num">Students</th><th class="num">Group part /${fmt(maxOf('Group'))}</th><th class="num">Mean individual /${fmt(maxOf('Individual'))}</th><th class="num">Mean total /${fmt(MT)}</th><th class="num">Range of totals</th><th>Marking</th></tr>
+   ${gs.map(g=>{ const rr=st.res.filter(x=>(x.s.group||'(no group)')===g).map(x=>x.r), gr=groupRes(g), pr=groupProgress(g);
+     const tt=rr.map(r=>r.total); return `<tr><td>${esc(g)}</td><td class="num">${rr.length}</td><td class="num">${fmt(gr.total)}</td><td class="num">${fmt(mean(rr.map(r=>r.ind)))}</td><td class="num">${fmt(mean(tt))}</td><td class="num">${tt.length?fmt(Math.min(...tt))+' – '+fmt(Math.max(...tt)):'—'}</td><td>${pr.done===pr.n?'Complete':`${pr.done}/${pr.n} items`}</td></tr>`; }).join('')}</table>
+   <h2>Criteria – where the class did well and where it struggled</h2>
+   ${svgHBars(cs.map(x=>({label:`${x.c.id} ${x.c.name}`, value:x.pct, tip:`${x.c.id} ${x.c.name}: mean ${fmt(x.mean)} / ${fmt(x.c.max)} (${fmt(x.pct,1)}%), n=${x.n}`})),{labelW:270})}
+   <table><tr><th>Criterion</th><th>Part</th><th class="num">n</th><th class="num">Mean</th><th class="num">Max</th><th class="num">Mean %</th><th class="num">Lowest</th><th class="num">Highest</th></tr>
+   ${cs.map(x=>`<tr><td>${esc(x.c.id)} ${esc(x.c.name)}</td><td>${x.c.part}</td><td class="num">${x.n}/${x.of}</td><td class="num">${fmt(x.mean)}</td><td class="num">${fmt(x.c.max)}</td><td class="num">${fmt(x.pct,1)}</td><td class="num">${fmt(x.min)}</td><td class="num">${fmt(x.max)}</td></tr>`).join('')}</table>
+   <h2>Assessment components (term-project instructions, §10)</h2>${attainTable(attainment('pdf'))}
+   <h2>CEAB graduate attributes</h2><p class="sub">Bands: Exceeds ≥ ${B.exceeds}% · Meets ${B.meets}–${B.exceeds}% · Approaching ${B.approaching}–${B.meets}% · Below &lt; ${B.approaching}%. Students counted only when every criterion mapped to the attribute is marked.</p>${attainTable(attainment('ga'))}`;
+  if (o.full!==false){
+    h+=`<h2>All students</h2><table><tr><th>ID</th><th>Name</th><th>Group</th><th class="num">Group /${fmt(maxOf('Group'))}</th><th class="num">Indiv. /${fmt(maxOf('Individual'))}</th><th class="num">Total /${fmt(MT)}</th><th class="num">Mark /${fmt(W)}</th><th>Status</th></tr>
+    ${st.res.map(({s,r})=>`<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="num">${fmt(r.g.total)}</td><td class="num">${fmt(r.ind)}</td><td class="num"><b>${fmt(r.total)}</b></td><td class="num">${fmt(r.weighted)}</td><td>${r.complete?'':`${r.missing} not marked`}</td></tr>`).join('')}</table>`;
+  }
+  return h+`<div class="foot">${esc(state.settings.courseTitle)} · class report</div></div>`;
+}
+function attainTable(rows){
+  return `<table><tr><th>Area</th><th class="num">Points</th><th class="num">n</th><th class="num">Mean %</th><th class="num">Exceeds</th><th class="num">Meets</th><th class="num">Approaching</th><th class="num">Below</th><th>Criteria</th></tr>
+  ${rows.map(a=>{ const pc=k=>a.n?fmt(a.band[k]/a.n*100,0)+'%':'—'; return `<tr><td>${esc(a.key)}</td><td class="num">${fmt(a.max)}</td><td class="num">${a.n}</td><td class="num">${fmt(a.mean,1)}</td><td class="num">${pc('exceeds')}</td><td class="num">${pc('meets')}</td><td class="num">${pc('approaching')}</td><td class="num">${pc('below')}</td><td>${a.crits.join(', ')}</td></tr>`; }).join('')}</table>`;
+}
+function renderReports(v){
+  const R=state.report, gs=groups();
+  if (!gs.length){ v.innerHTML='<div class="card empty">Add students and marks first.</div>'; return; }
+  if (R.group!=='__all' && !gs.includes(R.group)) R.group='__all';
+  v.innerHTML=`<div class="card"><div class="row" style="gap:16px">
+     <div class="row"><b>Report:</b>
+       <label class="row"><input type="radio" name="rt" value="group" ${R.type==='group'?'checked':''}> Group report</label>
+       <label class="row"><input type="radio" name="rt" value="class" ${R.type==='class'?'checked':''}> Class report</label></div>
+     ${R.type==='group'?`<select id="rg"><option value="__all">All groups (one per page)</option>${gs.map(g=>`<option ${g===R.group?'selected':''}>${esc(g)}</option>`).join('')}</select>
+       <label class="row small"><input type="checkbox" id="rc" ${R.comments?'checked':''}> Comments</label>
+       <label class="row small"><input type="checkbox" id="rp" ${R.peerDetail?'checked':''}> Peer-review averages</label>`:''}
+   </div>
+   <div class="row" style="margin-top:12px">
+     <button class="btn primary" id="rPrint">Print / Save as PDF</button>
+     ${R.type==='group'?`<button class="btn" id="rDrive" ${IS_GAS?'':'disabled title="Available when running from Google Sheets"'}>Save each group as PDF in Google Drive</button>`:''}
+     <button class="btn" id="rXlsx">Download Excel workbook (all data)</button>
+     <button class="btn" id="rCsv">Download CSV summary</button>
+   </div></div>
+   <div id="rOut"></div>`;
+  $$('input[name="rt"]').forEach(r=>r.onchange=()=>{ R.type=r.value; render(); });
+  $('#rg')&&($('#rg').onchange=e=>{ R.group=e.target.value; render(); });
+  $('#rc')&&($('#rc').onchange=e=>{ R.comments=e.target.checked; render(); });
+  $('#rp')&&($('#rp').onchange=e=>{ R.peerDetail=e.target.checked; render(); });
+  const html=currentReportHTML();
+  $('#rOut').innerHTML=html;
+  $('#rPrint').onclick=()=>{ $('#printArea').innerHTML=html.replace(/class="report"/g,'class="report pb"'); window.print(); };
+  $('#rDrive')&&($('#rDrive').onclick=async()=>{
+    const list=(R.group==='__all'?gs:[R.group]).map(g=>({name:`${state.settings.courseTitle.split(':')[0]} – ${g} – marking report`, html:groupReportHTML(g,{comments:R.comments,peerDetail:R.peerDetail}), css:REPORT_CSS}));
+    toast('Creating PDFs in Google Drive…', 8000);
+    try{ const url=await call('api_saveReportsToDrive', list, `MIN E 413 group reports ${today()}`);
+      $('#rOut').insertAdjacentHTML('afterbegin',`<div class="note">PDFs saved: <a href="${esc(url)}" target="_blank" rel="noopener">open the Drive folder ↗</a></div>`); toast('PDFs saved to Google Drive'); }
+    catch(e){ toast(e.message||String(e),6000); } });
+  $('#rXlsx').onclick=exportXlsx;
+  $('#rCsv').onclick=()=>download(toCSV(summaryTable()), 'MINE413_marks_summary.csv', 'text/csv');
+}
+function currentReportHTML(){
+  const R=state.report;
+  if (R.type==='class') return classReportHTML({});
+  const gs=R.group==='__all'?groups():[R.group];
+  return gs.map(g=>groupReportHTML(g,{comments:R.comments,peerDetail:R.peerDetail})).join('');
+}
+const REPORT_CSS=`body{font-family:Arial,sans-serif;font-size:11pt;color:#111}h1{font-size:16pt;margin:0}h2{font-size:12pt;color:#275d38;margin:14pt 0 4pt}
+.sub{color:#555;font-size:9.5pt}table{border-collapse:collapse;width:100%;font-size:9.5pt}th,td{border:1px solid #ccc;padding:3pt 5pt;text-align:left;vertical-align:top}
+th{background:#eef3ef}td.num,th.num{text-align:right}tr.sub td{background:#f4f6f4;font-weight:bold}.fb{border:1px solid #ccc;padding:5pt;white-space:pre-wrap}.foot{margin-top:12pt;font-size:8pt;color:#777}`;
+function exportXlsx(){
+  const MT=maxTotal();
+  const sum=summaryTable();
+  const gs=groups(), G=critsOf('Group');
+  const groupSheet=[['Group','Students',...G.map(c=>`${c.id} ${c.name} (/${c.max})`),'Adjustment','Adjustment reason',`Group part (/${maxOf('Group')})`,'Group feedback',...G.map(c=>`${c.id} comment`)],
+    ...gs.map(g=>{ const gr=groupRes(g), f=state.feedback['Group|'+g]||{}; return [g, members(g).length, ...G.map(c=>gr.by[c.id]??''), gr.adj||'', f.adjReason||'', r2(gr.total), f.text||'', ...G.map(c=>(state.marks[mkey('Group',g,c.id)]||{}).comment||'')]; })];
+  const indSheet=[['Student ID','Name','Group','Criterion ID','Criterion','Level','Points','Max','Comment'],
+    ...sortedStudents().flatMap(s=>critsOf('Individual').map(c=>{ const m=state.marks[mkey('Individual',s.id,c.id)]||{}; return [s.id,s.name,s.group,c.id,c.name,m.level||'',m.points??'',c.max,m.comment||'']; }))];
+  const critSheet=[['Criterion ID','Part','Category','Criterion','Max','PDF component','CEAB attribute','n marked','Mean','Mean %','Min','Max scored','SD'],
+    ...critStats().map(x=>[x.c.id,x.c.part,x.c.category,x.c.name,x.c.max,x.c.pdf,x.c.ga,x.n,x.mean==null?'':r2(x.mean),x.pct==null?'':r2(x.pct),x.min??'',x.max??'',x.sd==null?'':r2(x.sd)])];
+  const att=(dim,label)=>[[label,'Points','n','Mean %','Exceeds','Meets','Approaching','Below','Criteria'],
+    ...attainment(dim).map(a=>[a.key,a.max,a.n,a.mean==null?'':r2(a.mean),a.band.exceeds,a.band.meets,a.band.approaching,a.band.below,a.crits.join(', ')])];
+  const peer=[['Student ID','Name','Group','Evaluators','Teamwork avg','Ethics/EDI avg','Scale max'],
+    ...sortedStudents().map(s=>{ const p=state.peer[s.id]; return [s.id,s.name,s.group,p?p.n:'',p?p.teamwork??'':'',p?p.ethics??'':'',p?p.scale:'']; })];
+  const rub=[['Criterion ID','Part','Category','Criterion','Max points','PDF component','CEAB attribute','Source','Guidance'],
+    ...state.rubric.map(c=>[c.id,c.part,c.category,c.name,c.max,c.pdf,c.ga,c.source,c.guidance])];
+  if (typeof XLSX==='undefined'){ download(toCSV(sum),'MINE413_marks_summary.csv','text/csv'); toast('Excel library unavailable – downloaded CSV instead'); return; }
+  const wb=XLSX.utils.book_new();
+  const add=(aoa,name,widths)=>{ const ws=XLSX.utils.aoa_to_sheet(aoa); if(widths) ws['!cols']=widths.map(w=>({wch:w})); XLSX.utils.book_append_sheet(wb,ws,name); };
+  add(sum,'Class summary',[12,24,10]); add(groupSheet,'Group marks',[12,9]); add(indSheet,'Individual marks',[12,24,10,8,40,12,8,6,50]);
+  add(critSheet,'Criterion stats',[8,10,20,45]); add(att('pdf','Assessment component'),'Components',[50]); add(att('ga','CEAB attribute'),'CEAB attributes',[40]);
+  add(peer,'Peer review',[12,24,10]); add(rub,'Rubric',[8,10,20,45,8,40,28,16,80]);
+  XLSX.writeFile(wb, `MINE413_term_project_marks_${today()}.xlsx`);
+}
+
+/* =====================================================================
+   Tab 5: Analysis
+   ===================================================================== */
+function renderAnalysis(v){
+  if (!state.students.length){ v.innerHTML='<div class="card empty">Add students and marks first.</div>'; return; }
+  const st=classStats(), MT=maxTotal(), W=+state.settings.weight||20, cs=critStats(), gs=groups(), flags=peerFlags();
+  const totalItems=gs.reduce((a,g)=>a+groupProgress(g).n,0), doneItems=gs.reduce((a,g)=>a+groupProgress(g).done,0);
+  const att=attainment('ga'), B=state.settings.gaBands;
+  const bandCols=['#1d4529','#4f9a68','#e3b341','#c4534a'];
+  v.innerHTML=`
+   <div class="kpis">
+     <div class="kpi"><div class="v">${fmt(totalItems?doneItems/totalItems*100:0,0)}%</div><div class="l">Marking complete (${doneItems}/${totalItems} items)</div></div>
+     <div class="kpi"><div class="v">${st.done.length}/${state.students.length}</div><div class="l">Students fully marked</div></div>
+     <div class="kpi"><div class="v">${fmt(st.mean,1)}%</div><div class="l">Class mean (${fmt(st.mean!=null?st.mean*W/100:null,1)} / ${fmt(W)})</div></div>
+     <div class="kpi"><div class="v">${fmt(st.median,1)}%</div><div class="l">Median</div></div>
+     <div class="kpi"><div class="v">${fmt(st.sd,1)}</div><div class="l">Standard deviation (%)</div></div>
+     <div class="kpi"><div class="v">${st.min==null?'—':fmt(st.min,0)+'–'+fmt(st.max,0)}</div><div class="l">Range (%)</div></div>
+   </div>
+   ${!st.done.length?'<div class="note warn">No student is fully marked yet – statistics below use whatever has been marked so far.</div>':''}
+   <div class="grid2">
+     <div class="card"><h3>Distribution of total marks</h3>${st.t.length?svgHist(st.t,'Distribution'):'<p class="muted">Appears when students are fully marked.</p>'}</div>
+     <div class="card"><h3>Mean total by group (%)</h3>${svgHBars(gs.map(g=>{ const rr=st.res.filter(x=>(x.s.group||'(no group)')===g).map(x=>x.r.pct); const m=groupProgress(g); return {label:g, value:m.done?mean(rr):null, tip:`${g}: mean ${fmt(mean(rr),1)}% · group part ${fmt(groupRes(g).total)}/${fmt(maxOf('Group'))}${m.done<m.n?' · marking incomplete':''}`}; }),{labelW:120})}</div>
+   </div>
+   <div class="card"><h3>Mean score by criterion (% of maximum)</h3><p class="lead small">Lowest bars show where the class struggled. Group criteria count once per group; individual criteria once per student.</p>
+     ${svgHBars(cs.slice().sort((a,b)=>(a.pct??999)-(b.pct??999)).map(x=>({label:`${x.c.id} ${x.c.name}`, value:x.pct, tip:`${x.c.name}: ${fmt(x.mean)} / ${fmt(x.c.max)} on average, n=${x.n}, range ${fmt(x.min)}–${fmt(x.max)}`})),{labelW:290})}</div>
+   <div class="card"><h3>CEAB graduate-attribute attainment</h3>
+     <p class="lead small">Share of students in each band. <span class="chip" style="background:${bandCols[0]};color:#fff">Exceeds ≥ ${B.exceeds}%</span><span class="chip" style="background:${bandCols[1]};color:#fff">Meets ≥ ${B.meets}%</span><span class="chip" style="background:${bandCols[2]};color:#1c1f1d">Approaching ≥ ${B.approaching}%</span><span class="chip" style="background:${bandCols[3]};color:#fff">Below</span> (bands editable in settings)</p>
+     <table class="t"><thead><tr><th>Attribute</th><th class="num">Points</th><th class="num">n</th><th class="num">Mean %</th><th style="width:40%">Bands</th></tr></thead><tbody>
+     ${att.map(a=>`<tr><td>${esc(a.key)}<div class="small muted">${a.crits.join(', ')}</div></td><td class="num">${fmt(a.max)}</td><td class="num">${a.n}</td><td class="num">${fmt(a.mean,1)}</td><td>${a.n?`<div class="stack">${['exceeds','meets','approaching','below'].map((k,i)=>a.band[k]?`<i style="width:${a.band[k]/a.n*100}%;background:${bandCols[i]}" data-tip="${k[0].toUpperCase()+k.slice(1)}: ${a.band[k]} student(s), ${fmt(a.band[k]/a.n*100,0)}%"></i>`:'').join('')}</div>`:'<span class="muted small">not fully marked yet</span>'}</td></tr>`).join('')}
+     </tbody></table></div>
+   <div class="grid2">
+     <div class="card"><h3>Points to check</h3>
+       ${flags.length?`<table class="t"><tbody>${flags.map(f=>`<tr><td>${esc(f.s.group)}</td><td>${esc(f.s.name)}</td><td><span class="chip ${f.kind}">${esc(f.text)}</span></td></tr>`).join('')}</tbody></table>`:`<p class="muted">${Object.keys(state.peer).length?'No peer-review concerns detected.':'Import peer-review results to check for low or uneven peer ratings.'}</p>`}
+       ${gs.filter(g=>{const p=groupProgress(g);return p.done<p.n;}).map(g=>{const p=groupProgress(g); return `<div class="small" style="margin-top:6px"><span class="chip warn">${esc(g)}: ${p.n-p.done} item(s) not marked</span></div>`;}).join('')}
+     </div>
+     <div class="card"><h3>Group part vs individual part</h3><p class="lead small">Each dot is a student (fully marked). Spread within a group shows how much the individual part separates members.</p>${svgScatter(st.done)}</div>
+   </div>
+   <div class="card"><div class="row" style="justify-content:space-between"><h3>All students</h3><div class="row"><button class="btn" id="aX">Download Excel workbook</button>${state.sheetUrl?`<a class="btn" href="${esc(state.sheetUrl)}" target="_blank" rel="noopener">Open Google Sheet ↗</a>`:''}</div></div>
+     <div style="max-height:520px;overflow:auto"><table class="t" id="aTbl"><thead><tr>${['ID','Name','Group',`Group /${fmt(maxOf('Group'))}`,`Indiv. /${fmt(maxOf('Individual'))}`,`Total /${fmt(MT)}`,`Mark /${fmt(W)}`,'Status'].map((h,i)=>`<th class="${i>2&&i<7?'num':''}" data-sort="${i}" style="cursor:pointer" title="Sort">${h} ↕</th>`).join('')}</tr></thead><tbody>
+     ${st.res.map(({s,r})=>`<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="num">${fmt(r.g.total)}</td><td class="num">${fmt(r.ind)}</td><td class="num"><b>${fmt(r.total)}</b></td><td class="num">${fmt(r.weighted)}</td><td>${r.complete?'<span class="chip">complete</span>':`<span class="chip warn">${r.missing} not marked</span>`}</td></tr>`).join('')}
+     </tbody></table></div></div>`;
+  $('#aX').onclick=exportXlsx;
+  $('#aTbl thead').onclick=e=>{ const th=e.target.closest('th'); if(!th) return; const i=+th.dataset.sort, tb=$('#aTbl tbody');
+    const dir=th.dataset.dir==='asc'?'desc':'asc'; $$('#aTbl th').forEach(x=>delete x.dataset.dir); th.dataset.dir=dir;
+    const rows=[...tb.rows].sort((a,b)=>{ const x=a.cells[i].textContent, y=b.cells[i].textContent; const nx=parseFloat(x), ny=parseFloat(y);
+      const c=(!isNaN(nx)&&!isNaN(ny))?nx-ny:natCmp(x,y); return dir==='asc'?c:-c; }); rows.forEach(r=>tb.appendChild(r)); };
+}
+function svgScatter(done){
+  const W=420,H=260,L=40,B=34,T=10,R=12, gm=maxOf('Group')||1, im=maxOf('Individual')||1;
+  const x=v=>L+(W-L-R)*v/100, y=v=>T+(H-T-B)*(1-v/100);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Group vs individual">`;
+  [0,25,50,75,100].forEach(p=>{ s+=`<line x1="${x(p)}" x2="${x(p)}" y1="${T}" y2="${H-B}" stroke="#eef0ef"/><line x1="${L}" x2="${W-R}" y1="${y(p)}" y2="${y(p)}" stroke="#eef0ef"/>
+    <text x="${x(p)}" y="${H-B+13}" font-size="10" text-anchor="middle" fill="#6b726e">${p}</text><text x="${L-5}" y="${y(p)+3}" font-size="10" text-anchor="end" fill="#6b726e">${p}</text>`; });
+  done.forEach(({s:st,r})=>{ const gx=clamp(r.g.total/gm*100,0,100), iy=clamp(r.ind/im*100,0,100);
+    s+=`<circle cx="${x(gx)}" cy="${y(iy)}" r="5" fill="var(--bar,#2f7a4a)" fill-opacity=".75" stroke="#fff" stroke-width="2" data-tip="${esc(st.name)} (${esc(st.group)}): group ${fmt(gx,0)}%, individual ${fmt(iy,0)}%"/>`; });
+  s+=`<text x="${(W+L)/2}" y="${H-4}" font-size="11" text-anchor="middle" fill="#6b726e">Group part (%)</text><text transform="translate(11 ${(H-B)/2}) rotate(-90)" font-size="11" text-anchor="middle" fill="#6b726e">Individual part (%)</text>`;
+  return s+'</svg>';
+}
+
+/* =====================================================================
+   Settings & rubric editor
+   ===================================================================== */
+function renderSettings(v){
+  if (!state.rubricDraft) state.rubricDraft=clone(state.rubric);
+  const D=state.rubricDraft, S=state.settings;
+  const tot=p=>D.filter(c=>c.part===p).reduce((a,c)=>a+(+c.max||0),0), all=tot('Group')+tot('Individual');
+  const byPdf=PDF_COMPONENTS.map(p=>[p, D.filter(c=>c.pdf===p).reduce((a,c)=>a+(+c.max||0),0)]);
+  const cats=[...new Set(D.map(c=>c.category).filter(Boolean))];
+  const dirty=JSON.stringify(D)!==JSON.stringify(state.rubric);
+  v.innerHTML=`
+   <div class="card"><div class="row" style="justify-content:space-between"><div><h2>Rubric</h2><p class="lead">Default built from the term-project instructions; change anything. Points are maxima; totals update as you type.</p></div>
+     <div class="row"><button class="btn primary" id="rubSave" ${dirty?'':'disabled'}>Save rubric</button><button class="btn" id="rubUndo" ${dirty?'':'disabled'}>Discard changes</button><button class="btn" id="rubReset">Restore default rubric</button></div></div>
+     <div class="row" style="margin:6px 0 10px">
+       <span class="chip">Group part ${fmt(tot('Group'))}</span><span class="chip">Individual part ${fmt(tot('Individual'))}</span>
+       <span class="chip ${Math.abs(all-100)>1e-9?'warn':''}">Total ${fmt(all)}${Math.abs(all-100)>1e-9?' (not 100 – totals are scaled to the project weight anyway)':''}</span></div>
+     <div style="overflow:auto"><table class="t rub"><thead><tr><th style="width:56px">ID</th><th style="width:110px">Part</th><th style="width:150px">Category</th><th>Criterion &amp; what to look for</th><th style="width:70px">Max</th><th style="width:190px">PDF component · CEAB attribute</th><th style="width:130px">Source</th><th style="width:96px"></th></tr></thead><tbody>
+     ${D.map((c,i)=>`<tr class="g" data-i="${i}"><td><b>${esc(c.id)}</b></td>
+       <td><select data-k="part">${PARTS.map(p=>`<option ${p===c.part?'selected':''}>${p}</option>`).join('')}</select></td>
+       <td><input type="text" data-k="category" list="catList" value="${esc(c.category)}"></td>
+       <td><input type="text" data-k="name" value="${esc(c.name)}" style="font-weight:600"><textarea data-k="guidance" rows="2" style="margin-top:4px">${esc(c.guidance)}</textarea></td>
+       <td><input type="number" data-k="max" min="0" step="0.5" value="${c.max}"></td>
+       <td><select data-k="pdf"><option value="">—</option>${PDF_COMPONENTS.map(p=>`<option ${p===c.pdf?'selected':''}>${esc(p)}</option>`).join('')}</select>
+           <select data-k="ga" style="margin-top:4px"><option value="">—</option>${GA_LIST.map(p=>`<option ${p===c.ga?'selected':''}>${esc(p)}</option>`).join('')}</select></td>
+       <td><select data-k="source">${SOURCES.map(p=>`<option ${p===c.source?'selected':''}>${p}</option>`).join('')}</select></td>
+       <td class="nowrap"><button class="btn sm" data-mv="-1" title="Move up">↑</button><button class="btn sm" data-mv="1" title="Move down">↓</button><button class="btn sm danger" data-rm title="Delete">✕</button></td></tr>`).join('')}
+     </tbody></table><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+     <div class="row" style="margin-top:10px"><button class="btn" id="rubAdd">+ Add criterion</button></div>
+     <h3 style="margin-top:16px">Points per assessment component (§10 of the instructions)</h3>
+     <div>${byPdf.map(([p,x])=>`<span class="chip">${esc(p)}: ${fmt(x)}</span>`).join('')}</div>
+   </div>
+   <div class="grid2">
+     <div class="card"><h2>General</h2><table class="t"><tbody>
+       <tr><td>Course title</td><td><input type="text" id="sCourse" value="${esc(S.courseTitle)}" style="width:100%"></td></tr>
+       <tr><td>Project title</td><td><input type="text" id="sProject" value="${esc(S.projectTitle)}" style="width:100%"></td></tr>
+       <tr><td>Marker (on reports)</td><td><input type="text" id="sMarker" value="${esc(S.marker)}" style="width:100%"></td></tr>
+       <tr><td>Project weight in course (%)</td><td><input type="number" id="sWeight" value="${S.weight}" min="0" step="1" style="width:80px"></td></tr>
+       <tr><td>CEAB bands (% of points)</td><td>Exceeds ≥ <input type="number" id="bE" value="${S.gaBands.exceeds}" style="width:60px"> Meets ≥ <input type="number" id="bM" value="${S.gaBands.meets}" style="width:60px"> Approaching ≥ <input type="number" id="bA" value="${S.gaBands.approaching}" style="width:60px"></td></tr>
+     </tbody></table></div>
+     <div class="card"><h2>Quick-mark levels</h2><p class="lead small">The buttons shown for every criterion; each gives a % of the criterion's maximum (rounded to 0.25).</p>
+       <table class="t"><tbody id="lvTbl">${S.levels.map((l,i)=>`<tr data-l="${i}"><td><input type="text" data-lk="label" value="${esc(l.label)}"></td><td><input type="number" data-lk="pct" value="${l.pct}" min="0" max="100" style="width:70px"> %</td><td><button class="btn sm danger" data-lrm>✕</button></td></tr>`).join('')}</tbody></table>
+       <div class="row" style="margin-top:8px"><button class="btn sm" id="lvAdd">+ Level</button></div></div>
+   </div>
+   <div class="card"><div class="row" style="justify-content:space-between"><h2>Data</h2>
+     <div class="row">${state.sheetUrl?`<a class="btn" href="${esc(state.sheetUrl)}" target="_blank" rel="noopener">Open Google Sheet ↗</a>`:''}
+     <button class="btn" id="demo">Load demo data</button><button class="btn danger" id="clearMarks">Clear all marks</button></div></div>
+     <p class="lead small">Every input is stored in the Google Sheet tabs Students, Rubric, Marks, Feedback, PeerImport and Settings; the Summary tab is rewritten automatically after changes.</p></div>`;
+  const tb=$('.rub tbody');
+  tb.addEventListener('input', e=>{ const k=e.target.dataset.k; if(!k) return; const i=+e.target.closest('tr').dataset.i; D[i][k]= k==='max'? (+e.target.value||0) : e.target.value;
+    const s=$('#rubSave'); s.disabled=false; $('#rubUndo').disabled=false; });
+  tb.addEventListener('change', e=>{ if(['max','part','pdf'].includes(e.target.dataset.k)) render(); });
+  tb.addEventListener('click', async e=>{ const tr=e.target.closest('tr'); if(!tr) return; const i=+tr.dataset.i;
+    if (e.target.closest('[data-mv]')){ const j=i+(+e.target.closest('[data-mv]').dataset.mv); if(j<0||j>=D.length) return; [D[i],D[j]]=[D[j],D[i]]; render(); }
+    if (e.target.closest('[data-rm]') && await ask(`Delete criterion ${esc(D[i].id)} "${esc(D[i].name)}"? Marks already entered for it stay in the Google Sheet but no longer count.`,'Delete',true)){ D.splice(i,1); render(); } });
+  $('#rubAdd').onclick=()=>{ let n=1; while(D.some(c=>c.id==='C'+n)||state.rubric.some(c=>c.id==='C'+n)) n++;
+    D.push({id:'C'+n, part:'Individual', category:'Other', name:'New criterion', guidance:'', max:1, pdf:'', ga:'', source:'Manual'}); render(); };
+  $('#rubUndo').onclick=()=>{ state.rubricDraft=null; render(); };
+  $('#rubReset').onclick=async()=>{ if(await ask('Replace the rubric with the default rubric built from the project instructions? (Click Save to keep it.)','Restore')){ state.rubricDraft=clone(DEFAULT_RUBRIC); render(); } };
+  $('#rubSave').onclick=async()=>{
+    if (D.some(c=>!c.name.trim())){ toast('Every criterion needs a name'); return; }
+    if (D.some(c=>!(+c.max>0))){ toast('Every criterion needs a maximum above 0'); return; }
+    state.rubric=clone(D); state.rubricDraft=null; rescaleMarks();
+    try{ await op(call('api_saveRubric', state.rubric), 'Rubric saved'); }catch(e){}
+    render(); };
+  const gen=()=>{ S.courseTitle=$('#sCourse').value; S.projectTitle=$('#sProject').value; S.marker=$('#sMarker').value; S.weight=+$('#sWeight').value||20;
+    S.gaBands={exceeds:+$('#bE').value||80, meets:+$('#bM').value||65, approaching:+$('#bA').value||50};
+    $('#hCourse').textContent=S.courseTitle; $('#hProject').textContent=S.projectTitle; clearTimeout(gen._t); gen._t=setTimeout(()=>saveSettings().catch(()=>{}),700); };
+  ['#sCourse','#sProject','#sMarker','#sWeight','#bE','#bM','#bA'].forEach(id=>$(id).addEventListener('input',gen));
+  const lv=$('#lvTbl');
+  lv.addEventListener('change', e=>{ const tr=e.target.closest('tr'); const i=+tr.dataset.l, k=e.target.dataset.lk; if(!k) return;
+    const old=S.levels[i].label; S.levels[i][k]= k==='pct'? clamp(+e.target.value||0,0,100) : e.target.value.trim()||old;
+    if (k==='label') Object.values(state.marks).forEach(m=>{ if(m.level===old) m.level=S.levels[i].label; });
+    rescaleMarks(); saveSettings().catch(()=>{}); });
+  lv.addEventListener('click', e=>{ if(!e.target.closest('[data-lrm]')) return; if(S.levels.length<=2){ toast('Keep at least two levels'); return; }
+    S.levels.splice(+e.target.closest('tr').dataset.l,1); saveSettings().catch(()=>{}); render(); });
+  $('#lvAdd').onclick=()=>{ S.levels.push({label:'Level '+(S.levels.length+1), pct:50}); S.levels.sort((a,b)=>b.pct-a.pct); saveSettings().catch(()=>{}); render(); };
+  $('#clearMarks').onclick=async()=>{ if(!await ask('Delete ALL marks, comments, adjustments and imported peer results? The class list and rubric are kept. This cannot be undone.','Delete everything',true)) return;
+    state.marks={}; state.feedback={}; state.peer={}; pend.marks.clear(); pend.fb.clear();
+    try{ await op(call('api_clearMarks'), 'All marks cleared'); scheduleSummary(); }catch(e){} render(); };
+  $('#demo').onclick=loadDemo;
+}
+/* after rubric or level changes, keep level-based marks consistent with the new maximum */
+function rescaleMarks(){
+  Object.entries(state.marks).forEach(([key,m])=>{
+    const c=crit(m.critId); if(!c || m.points==null) return;
+    let np=m.points; const lv=state.settings.levels.find(l=>l.label===m.level);
+    if (lv) np=levelPts(c,lv);
+    else if (m.level==='Peer'){ const p=state.peer[m.target]; const avg=p?(c.source==='Peer: Teamwork'?p.teamwork:p.ethics):null; if(avg!=null) np=r2(avg/p.scale*c.max); }
+    np=Math.min(np, c.max);
+    if (np!==m.points){ m.points=np; queueMark(key); } });
+}
+
+/* =====================================================================
+   Demo data (for trying the platform)
+   ===================================================================== */
+async function loadDemo(){
+  if (state.students.length && !await ask('Replace the current class list, marks and peer results with demo data?','Load demo',true)) return;
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const first=['Avery','Jordan','Riley','Morgan','Casey','Quinn','Harper','Rowan','Emerson','Skyler','Parker','Reese','Dakota','Sasha','Kai','Logan','Taylor','Jamie','Alex','Robin','Drew','Cameron','Elliot','Finley','Hayden'];
+  const last=['Chen','Singh','Martin','Nguyen','Ali','Brown','Kowalski','Haddad','Okafor','Tremblay','Rossi','Kim','Patel','Lee','Fischer','Moreau','Sato','Lopez','Ahmed','Wilson','Novak','Diaz','Hughes','Ibrahim','Clark'];
+  state.students=first.map((f,i)=>({id:String(1867900+i*7), name:`${f} ${last[(i*7)%25]}`, group:'Group '+(Math.floor(i/5)+1)}));
+  state.marks={}; state.feedback={}; state.peer={};
+  const lvIdx=q=>q>0.85?0:q>0.6?1:q>0.3?2:q>0.12?3:4;
+  groups().forEach((g,gi)=>{
+    const strength=0.35+gi*0.12;
+    critsOf('Group').forEach(c=>{ if(gi===4 && c.category==='Presentation quality') return;
+      const l=state.settings.levels[lvIdx(clamp(strength+rnd()*0.4-0.1,0,1))]; setMark(mkey('Group',g,c.id),{level:l.label, points:levelPts(c,l), comment:''}); });
+    members(g).forEach(s=>{
+      state.peer[s.id]={teamwork:r2(2.2+rnd()*1.8), ethics:r2(2.6+rnd()*1.4), n:4, scale:4};
+      critsOf('Individual').forEach(c=>{ if(gi===4 && c.source==='Manual') return;
+        if (c.source!=='Manual'){ const p=state.peer[s.id], avg=c.source==='Peer: Teamwork'?p.teamwork:p.ethics; setMark(mkey('Individual',s.id,c.id),{level:'Peer', points:r2(avg/4*c.max), comment:`Peer average ${fmt(avg)} / 4 from 4 evaluator(s)`}); }
+        else { const l=state.settings.levels[lvIdx(rnd())]; setMark(mkey('Individual',s.id,c.id),{level:l.label, points:levelPts(c,l), comment:''}); } }); });
+  });
+  state.feedback['Group|Group 2']={scope:'Group',target:'Group 2',text:'Strong algorithm section; validation needs quantitative error metrics.',adj:-1,adjReason:'Submitted 3 h late'}; queueFb('Group|Group 2');
+  try{ await op(call('api_saveStudents', state.students));
+    await op(call('api_savePeer', Object.entries(state.peer).map(([id,p])=>({id,...p})), 'demo')); }catch(e){}
+  toast('Demo data loaded: 25 students in 5 groups (Group 5 partly marked)'); state.group=null; setTab('mark');
+}
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+(async function init(){
+  if (!IS_GAS) $('#localBanner').classList.remove('hidden');
+  try{
+    const d=await call('api_load'); fromSheet(d);
+    if (!state.rubric.length){ state.rubric=clone(DEFAULT_RUBRIC); await op(call('api_saveRubric', state.rubric)); }
+    if (!d.settings || !Object.keys(d.settings).length) await saveSettings();
+    if (state.sheetUrl){ const a=$('#sheetLink'); a.href=state.sheetUrl; a.classList.remove('hidden'); }
+    setStatus('saved');
+    setTab(state.students.length?'mark':'students');
+  }catch(e){
+    setStatus('error', e);
+    $('#view').innerHTML=`<div class="card"><h2>Could not load data</h2><p>${esc(e.message||e)}</p><p class="muted">If this is the first run, open the Apps Script editor and run the function <b>setup</b> once.</p></div>`;
+  }
+})();
+</script>
+</body>
+</html>
